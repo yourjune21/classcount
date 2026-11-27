@@ -9,7 +9,7 @@
  * /api/* 요청만 처리하고, 나머지는 정적 파일(index.html)을 그대로 돌려줍니다.
  */
 
-const SERVER_VERSION = '1.16.2';         // 화면(index.html)의 APP_VERSION과 맞춰 올림
+const SERVER_VERSION = '1.17.0';         // 화면(index.html)의 APP_VERSION과 맞춰 올림
 const SCHOOL_PREFIX = 'school:';
 const SHARE_PREFIX = 'share:';
 const SHARE_RE = /^[A-Za-z0-9]{6}$/;
@@ -174,14 +174,22 @@ async function auth(request, env, kind) {
   if (!p || p.t !== kind) return null;
   return p;
 }
-async function schoolAuth(request, env) {
+// opts.write: 고치기(보기 전용 링크로는 불가), opts.owner: 비밀번호로 로그인한 경우만(링크 관리·비밀번호 변경)
+async function schoolAuth(request, env, opts = {}) {
   const p = await auth(request, env, 's');
   if (!p) return null;
   const s = await getSchool(env, p.c);
   if (!s || s.pv !== p.pv) return null;      // 비밀번호가 바뀌면 기존 토큰 무효
+  if (p.lk) {                                // 바로 접속 링크로 받은 토큰: 링크를 끄거나 새로 만들면 무효
+    if (!s.links || !s.links[p.lk] || s.links[p.lk] !== p.k) return null;
+    if (opts.owner || (opts.write && p.lk !== 'edit')) return false;
+  }
   return s;
 }
-const schoolToken = (env, s) => signToken(env, { t: 's', c: s.code, pv: s.pv, exp: Date.now() + SCHOOL_TOKEN_DAYS * 86400000 });
+const schoolToken = (env, s, lk) => signToken(env, { t: 's', c: s.code, pv: s.pv, ...(lk ? { lk, k: s.links[lk] } : {}), exp: Date.now() + SCHOOL_TOKEN_DAYS * 86400000 });
+const authFail = (r) => (r === false ? err(403, '이 링크로는 할 수 없는 작업입니다. 학교 비밀번호로 로그인하세요.') : err(401, '다시 로그인하세요.'));
+const LINK_KEY_RE = /^[A-Za-z0-9]{16,40}$/;
+function randKey(n = 20) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', u = crypto.getRandomValues(new Uint8Array(n)); return [...u].map((x) => a[x % a.length]).join(''); }
 
 async function handleApi(request, env, url) {
   // KV 바인딩 변수 이름은 SCHOOL 또는 SCHOOLS 어느 쪽이든 허용
@@ -247,10 +255,37 @@ async function handleApi(request, env, url) {
     return json({ token: await schoolToken(env, s), school: publicSchool(s) });
   }
 
+  // ---- 바로 접속 링크로 로그인 (#k-<학교코드>~<키>, 키는 주소의 # 뒤에만 있어 서버 기록에 남지 않음) ----
+  if (path === '/login-link' && m === 'POST') {
+    const b = await readBody(request);
+    const code = String(b.code || '').trim(), key = String(b.key || '');
+    if (!CODE_RE.test(code) || !LINK_KEY_RE.test(key)) return err(400, '링크 주소가 올바르지 않습니다.');
+    if (await failCheck(env, 'l:' + code)) return err(429, '잘못된 링크 접속이 많아 10분 동안 잠겼습니다.');
+    const s = await getSchool(env, code);
+    const lk = s && s.links ? (s.links.edit && (await safeEqual(key, s.links.edit)) ? 'edit' : s.links.view && (await safeEqual(key, s.links.view)) ? 'view' : '') : '';
+    if (!lk) { await failAdd(env, 'l:' + code); return err(401, '사용할 수 없는 링크입니다. 링크가 꺼졌거나 새로 만들어졌을 수 있습니다. 담당 선생님께 새 링크를 받으세요.'); }
+    await failClear(env, 'l:' + code);
+    return json({ token: await schoolToken(env, s, lk), school: publicSchool(s), mode: lk });
+  }
+  // ---- 바로 접속 링크 관리 (비밀번호로 로그인한 경우만) ----
+  if (path === '/school/links') {
+    const s = await schoolAuth(request, env, { owner: true });
+    if (!s) return authFail(s);
+    if (m === 'GET') return json({ links: s.links || {} });
+    if (m === 'POST') {
+      const b = await readBody(request); const mode = b.mode === 'view' ? 'view' : b.mode === 'edit' ? 'edit' : '';
+      if (!mode) return err(400, '링크 종류를 고르세요.');
+      s.links = { ...(s.links || {}) };
+      if (b.action === 'off') delete s.links[mode]; else s.links[mode] = randKey(20);
+      await putSchool(env, s);
+      return json({ links: s.links });
+    }
+  }
+
   // ---- 로그인한 학교 ----
   if (path === '/school') {
-    const s = await schoolAuth(request, env);
-    if (!s) return err(401, '다시 로그인하세요.');
+    const s = await schoolAuth(request, env, { write: m !== 'GET' });
+    if (!s) return authFail(s);
     if (m === 'GET') return json({ school: publicSchool(s) });
     if (m === 'PUT') {
       const b = await readBody(request);
@@ -275,8 +310,8 @@ async function handleApi(request, env, url) {
   // ---- 학년도 전환: 현재 자료를 보관하고 새 학년도 자료로 교체 ----
   // ---- 현재 학년도 바꾸기: 보관된 학년도를 현재로, 지금 학년도는 보관으로 (전환 되돌리기 등) ----
   if (path === '/school/switch-year' && m === 'POST') {
-    const s = await schoolAuth(request, env);
-    if (!s) return err(401, '다시 로그인하세요.');
+    const s = await schoolAuth(request, env, { write: true });
+    if (!s) return authFail(s);
     const b = await readBody(request);
     const to = String(b.toYear || '').replace(/[^0-9]/g, '');
     if (!to || !(s.archiveYears || []).includes(to)) return err(404, '보관된 학년도를 찾을 수 없습니다.');
@@ -302,8 +337,8 @@ async function handleApi(request, env, url) {
   }
 
   if (path === '/school/rollover' && m === 'POST') {
-    const s = await schoolAuth(request, env);
-    if (!s) return err(401, '다시 로그인하세요.');
+    const s = await schoolAuth(request, env, { write: true });
+    if (!s) return authFail(s);
     const b = await readBody(request);
     const year = String(b.archiveYear || '').replace(/[^0-9]/g, '');
     if (!year || typeof b.archiveJson !== 'string' || typeof b.json !== 'string') return err(400, '잘못된 요청입니다.');
@@ -342,11 +377,11 @@ async function handleApi(request, env, url) {
   }
 
   if (path === '/school/password' && m === 'POST') {
-    const s = await schoolAuth(request, env);
-    if (!s) return err(401, '다시 로그인하세요.');
+    const s = await schoolAuth(request, env, { owner: true });
+    if (!s) return authFail(s);
     const b = await readBody(request); const pw = String(b.password || '');
     if (pw.length < 4) return err(400, '비밀번호는 4자 이상으로 정하세요.');
-    s.salt = randHex(16); s.hash = await hashPassword(pw, s.salt); s.pv = randHex(6); s.mustChange = false;
+    s.salt = randHex(16); s.hash = await hashPassword(pw, s.salt); s.pv = randHex(6); s.mustChange = false; s.links = {};   // 비밀번호를 바꾸면 바로 접속 링크도 모두 꺼짐
     await putSchool(env, s);
     return json({ token: await schoolToken(env, s) });
   }
@@ -408,7 +443,7 @@ async function handleApi(request, env, url) {
       if (mm[2] && m === 'POST') {
         const b = await readBody(request); const pw = String(b.password || '');
         if (pw.length < 4) return err(400, '임시 비밀번호는 4자 이상이어야 합니다.');
-        s.salt = randHex(16); s.hash = await hashPassword(pw, s.salt); s.pv = randHex(6); s.mustChange = true; s.resetAt = Date.now();
+        s.salt = randHex(16); s.hash = await hashPassword(pw, s.salt); s.pv = randHex(6); s.mustChange = true; s.resetAt = Date.now(); s.links = {};
         await putSchool(env, s);
         return json({ ok: true });
       }

@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.16.2';
+const APP_VERSION = '1.17.0';
 const APP_DATE = '2026-11-27';
 const CHANGELOG = [
+  ['1.17.0', '2026-11-27', '바로 접속 링크(공유): 비밀번호를 입력하지 않고 바로 들어오는 링크를 편집용·보기 전용으로 만들기(1단계 기본 정보·메뉴). 링크의 접속 키는 주소의 # 뒤에만 있어 서버 기록에 남지 않으며, 끄기·새로 만들기로 언제든 막을 수 있고 비밀번호를 바꾸면 모두 꺼짐'],
   ['1.16.2', '2026-11-27', '2단계 학사일정: 방학 일정을 1·2학기 칸 안이 아니라 학기 칸 아래 별도 ‘방학’ 칸으로 모음'],
   ['1.16.1', '2026-11-27', '날짜 입력칸의 달력이 학사일정 기간(예: 2027학년도는 2027.3.)부터 열리도록 수정. 방학 시작일을 넣고 바로 종료일 칸을 누르면 입력칸(날짜 선택 창)이 사라지던 오류 수정'],
   ['1.16.0', '2026-11-27', '학년도 되돌리기: 보관된 학년도를 다시 현재 학년도로 바꿀 수 있음(예: 2027학년도로 전환한 뒤 2026학년도로 되돌리기). 바뀐 쪽 학년도 자료는 지우지 않고 보관하며, 같은 학년도로 다시 전환하면 보관해 둔 자료를 그대로 불러옴. 자료가 많을 때 기기 저장 쿠키가 너무 커져 페이지가 열리지 않을 수 있던 문제 수정(쿠키는 압축본 10KB까지만, 나머지는 브라우저 저장소)'],
@@ -195,6 +196,7 @@ let RO = false;          // 최고관리자 보기 모드(읽기 전용)
 let OFFLINE = false;     // 서버 없이 이 기기에서만 사용
 let DEMO = false;        // 예시 학교 체험 (아무 데도 저장하지 않음)
 let ADMIN_VIEW = false;  // 최고관리자 보기
+let LINK_MODE = '';      // 바로 접속 링크로 들어온 경우 'edit' | 'view'
 let VIEW_YEAR = null;    // 보고 있는 지난 학년도 (null = 현재 학년도)
 let YEARS = [];          // 보관된 지난 학년도 목록
 let S_CURRENT = null;    // 지난 학년도를 보는 동안 현재 학년도 자료 보관
@@ -414,7 +416,7 @@ async function enterSchool(code, doc, opts = {}) {
   let st = null;
   try { st = doc.json ? JSON.parse(doc.json) : null; } catch (e) { st = null; }
   const local = await loadDevice();
-  CUR = code; OFFLINE = false; ADMIN_VIEW = !!opts.readonly; RO = ADMIN_VIEW; MODE = 'app'; SYNCED_SHARES = null;
+  CUR = code; OFFLINE = false; ADMIN_VIEW = !!opts.readonly; LINK_MODE = opts.linkMode || ''; RO = ADMIN_VIEW || LINK_MODE === 'view'; MODE = 'app'; SYNCED_SHARES = null;
   REMOTE_AT = doc.updatedAt || 0; LAST_SENT = null; CONFLICT = false; remoteDirty = false; remoteDirtySince = 0;
   VIEW_YEAR = null; S_CURRENT = null;
   CLAUDE_ARCHIVE = Object.fromEntries(Object.entries((BE === 'claude' && doc.archive) || {}).filter(([, v]) => v));   // 빈 값 = 현재 학년도로 되돌려 보관에서 뺀 학년도
@@ -426,7 +428,7 @@ async function enterSchool(code, doc, opts = {}) {
   S._school = code;
   if (needShares && !RO) setTimeout(save, 0);   // 예전 자료에 강사용 코드가 없으면 만들어 저장
   render(); window.scrollTo(0, 0);
-  if (RO) updateSaveUI('최고관리자 보기 (읽기 전용)');
+  if (RO) updateSaveUI(LINK_MODE === 'view' ? '보기 전용 링크 (고칠 수 없음)' : '최고관리자 보기 (읽기 전용)');
   else { updateSaveUI('서버에 연결됨'); if (remoteDirty) flushRemote(); else if (BE === 'claude') syncSharesClaude(); }
 }
 const normName = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
@@ -513,7 +515,7 @@ async function logout() {
   if (remoteDirty && !RO) await flushRemote();
   if (VIEW_YEAR && S_CURRENT) { S = S_CURRENT; }
   if (remoteDirty) await flushRemote();
-  setSession(null); CUR = null; RO = false; ADMIN_VIEW = false; VIEW_YEAR = null; S_CURRENT = null; YEARS = []; OFFLINE = false; MODE = 'gate'; S = blankState();
+  setSession(null); CUR = null; RO = false; ADMIN_VIEW = false; LINK_MODE = ''; VIEW_YEAR = null; S_CURRENT = null; YEARS = []; OFFLINE = false; MODE = 'gate'; S = blankState();
   render(); window.scrollTo(0, 0);
 }
 function changePassword(forced) {
@@ -552,7 +554,7 @@ async function switchYear(year) {
   const cy = String(curYear());
   if (year === cy) {
     if (!VIEW_YEAR) return;
-    S = S_CURRENT; S_CURRENT = null; VIEW_YEAR = null; RO = ADMIN_VIEW;
+    S = S_CURRENT; S_CURRENT = null; VIEW_YEAR = null; RO = ADMIN_VIEW || LINK_MODE === 'view';
     render(); window.scrollTo(0, 0); updateSaveUI(ADMIN_VIEW ? '최고관리자 보기 (읽기 전용)' : CUR ? '서버에 연결됨' : ''); return;
   }
   if (!VIEW_YEAR && remoteDirty && !ADMIN_VIEW) await flushRemote();
@@ -730,6 +732,95 @@ async function doSwitchCurrent(toYear) {
   } catch (e) { toast(dbErrText(e)); render(); }
 }
 
+/* ================= 바로 접속 링크 (공유) ================= */
+// 주소 형식: <사이트>/#k-<학교코드>~<접속 키>. 키는 # 뒤에 있어 서버·로그에 전달되지 않음
+const LINK_HASH_RE = /^#k-([A-Za-z0-9_-]{3,20})~([A-Za-z0-9]{16,40})$/;
+const linkUrl = (key) => location.origin + location.pathname + '#k-' + CUR + '~' + key;
+const LINK_INFO = {
+  edit: { t: '편집용 링크', d: '받은 사람이 비밀번호 없이 들어와 <b>입력·수정</b>할 수 있습니다. 함께 입력하는 담당 선생님께만 보내세요.' },
+  view: { t: '보기 전용 링크', d: '받은 사람이 비밀번호 없이 들어와 <b>입력 내용과 통계를 보기만</b> 합니다(고칠 수 없음). 관리자·결재자 확인용으로 쓰세요.' },
+};
+let LINKS_CACHE = null;
+function linkSection() {
+  if (MODE !== 'app' || RO) return '';
+  const srv = CUR && !OFFLINE && !DEMO;
+  return `<div class="sec link-box"><div class="sec-h" style="margin:0"><div><h3 style="margin:0">🔗 바로 접속 링크 (공유)</h3>
+    <div class="help" style="margin:2px 0 0">${srv ? (LINK_MODE ? '링크로 들어온 경우에는 링크를 관리할 수 없습니다. 학교 비밀번호로 로그인하세요.' : '비밀번호를 입력하지 않고 바로 들어오는 주소를 만들어 함께 일하는 선생님께 보낼 수 있습니다. 편집용과 보기 전용 두 가지가 있습니다.') : '학교 계정으로 로그인해서 쓸 때만 만들 수 있습니다.'}</div></div>
+    <span class="sp"></span>${srv && !LINK_MODE ? '<button class="btn" data-act="accessLinks">링크 만들기 · 관리</button>' : ''}</div></div>`;
+}
+async function linksApi(method, body) {
+  if (BE === 'http') return (await api(method, '/school/links', body, schoolToken())).links || {};
+  const sn = await withTimeout(schoolRef(CUR).get());
+  const links = { ...((sn.exists && sn.data().links) || {}) };
+  if (method === 'POST') {
+    if (body.action === 'off') delete links[body.mode]; else links[body.mode] = randLinkKey();
+    await schoolRef(CUR).update({ links });
+  }
+  return links;
+}
+function randLinkKey(n = 20) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', u = crypto.getRandomValues(new Uint8Array(n)); return [...u].map((x) => a[x % a.length]).join(''); }
+async function accessLinksModal() {
+  if (DEMO) return toast('체험 모드에서는 링크를 만들 수 없습니다. 학교 계정으로 로그인하면 쓸 수 있습니다.');
+  if (!CUR || OFFLINE) return toast('학교 계정으로 로그인해서 쓸 때만 바로 접속 링크를 만들 수 있습니다.');
+  if (LINK_MODE) return toast('링크로 들어온 경우에는 링크를 관리할 수 없습니다. 학교 비밀번호로 로그인하세요.');
+  modal('🔗 바로 접속 링크 (공유)', `<p>이 주소를 열면 <b>비밀번호 없이 ${esc(S.info.school || CUR)}</b>에 바로 들어옵니다. 링크를 아는 사람은 누구나 들어올 수 있으니, 필요한 사람에게만 보내세요.</p>
+    <div id="lkBody"><div class="empty">불러오는 중…</div></div>
+    <ul class="help" style="margin:10px 0 0 18px;padding:0;line-height:1.7">
+      <li>링크에는 비밀번호 대신 <b>별도의 접속 키</b>가 들어갑니다. 키는 주소의 # 뒤에 있어 서버 기록에 남지 않습니다.</li>
+      <li>링크가 새어 나갔다면 <b>새로 만들기</b>(이전 링크는 바로 사용 불가) 또는 <b>끄기</b>를 누르세요. 이미 그 링크로 열어 둔 화면도 다음 저장·새로고침부터 막힙니다.</li>
+      <li>학교 비밀번호를 바꾸면 모든 링크가 꺼집니다. 링크로 들어온 사람은 비밀번호 변경·링크 관리를 할 수 없습니다.</li>
+    </ul>`, '닫기', null, '');
+  const draw = (links) => {
+    LINKS_CACHE = links;
+    const box = $('#lkBody'); if (!box) return;
+    box.innerHTML = ['edit', 'view'].map((k) => {
+      const key = links[k];
+      return `<div class="lk-row"><div class="lk-h"><b>${LINK_INFO[k].t}</b> ${key ? '<span class="tag acc">켜짐</span>' : '<span class="tag">꺼짐</span>'}</div>
+        <div class="help" style="margin:2px 0 6px">${LINK_INFO[k].d}</div>
+        ${key ? `<div class="lk-url"><input class="in sm" readonly value="${esc(linkUrl(key))}" data-lk-url="${k}"><button class="btn sm pri" data-lk="copy" data-k="${k}">복사</button></div>
+          <div class="lk-act"><button class="btn sm" data-lk="new" data-k="${k}">새로 만들기</button><button class="btn sm danger" data-lk="off" data-k="${k}">끄기</button></div>`
+        : `<button class="btn sm" data-lk="new" data-k="${k}">${LINK_INFO[k].t} 만들기</button>`}</div>`;
+    }).join('');
+    $$('#lkBody [data-lk-url]').forEach((i) => (i.onfocus = () => i.select()));
+    $$('#lkBody [data-lk]').forEach((b) => (b.onclick = async () => {
+      const k = b.dataset.k, act = b.dataset.lk;
+      if (act === 'copy') { const u = linkUrl(LINKS_CACHE[k]); try { await navigator.clipboard.writeText(u); toast(`${LINK_INFO[k].t}를 복사했습니다.`); } catch (e) { const i = $(`#lkBody [data-lk-url="${k}"]`); i.focus(); i.select(); toast('주소를 길게 눌러 복사하세요.'); } return; }
+      // 끄기·다시 만들기는 한 번 더 눌러야 실행 (이전 링크가 바로 막히므로)
+      if ((act === 'off' || (act === 'new' && LINKS_CACHE[k])) && b.dataset.arm !== '1') {
+        b.dataset.arm = '1'; const t0 = b.textContent; b.textContent = act === 'off' ? '한 번 더 누르면 꺼집니다' : '한 번 더 누르면 이전 링크가 막힙니다';
+        setTimeout(() => { if (b.isConnected) { b.dataset.arm = ''; b.textContent = t0; } }, 4000); return;
+      }
+      b.disabled = true;
+      try { draw(await linksApi('POST', { mode: k, action: act === 'off' ? 'off' : 'new' })); toast(act === 'off' ? '링크를 껐습니다.' : '새 링크를 만들었습니다. ‘복사’를 눌러 보내세요.'); rerenderSoft(); }
+      catch (e) { toast(dbErrText(e)); b.disabled = false; }
+    }));
+  };
+  try { draw(await linksApi('GET')); } catch (e) { const box = $('#lkBody'); if (box) box.innerHTML = `<div class="empty">${esc(dbErrText(e))}</div>`; }
+}
+// 링크로 접속: 확인 후 주소에서 키를 지우고(화면·방문 기록에 남지 않게) 학교로 들어감
+async function openAccessLink(code, key) {
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  try {
+    if (BE === 'http') {
+      const r = await api('POST', '/login-link', { code, key });
+      setSession({ code: r.school.code, token: r.token, link: r.mode });
+      await enterSchool(r.school.code, r.school, { linkMode: r.mode });
+      toast(r.mode === 'view' ? '보기 전용 링크로 열었습니다.' : '링크로 바로 들어왔습니다.');
+      return true;
+    }
+    if (BE === 'claude') {
+      const sn = await withTimeout(schoolRef(code).get());
+      const links = (sn.exists && sn.data().links) || {};
+      const mode = links.edit === key ? 'edit' : links.view === key ? 'view' : '';
+      if (!mode) throw { code: 'http', message: '사용할 수 없는 링크입니다. 링크가 꺼졌거나 새로 만들어졌을 수 있습니다.' };
+      setSession({ code, token: 'link:' + mode + ':' + key, link: mode });
+      await enterSchool(code, sn.data(), { linkMode: mode });
+      return true;
+    }
+    throw { code: 'http', message: '서버에 연결할 수 없어 링크로 들어갈 수 없습니다.' };
+  } catch (e) { MODE = 'gate'; render(); setTimeout(() => gateMsg('login', dbErrText(e)), 50); return false; }
+}
+
 /* ---------- 첫 화면 ---------- */
 function renderGate() {
   const ok = CONN === 'ok';
@@ -890,7 +981,7 @@ function stepDone(i) {
 /* ================= 렌더 ================= */
 function renderHeader() {
   const who = $('#who'), inApp = MODE === 'app';
-  who.innerHTML = inApp && DEMO ? '<span class="tag gold">체험 모드 · 예시 학교</span>' : inApp && CUR ? `<span class="tag ${ADMIN_VIEW ? 'warn' : 'acc'}">${ADMIN_VIEW ? '관리자 보기' : '학교'} · ${esc(CUR)}</span>` : inApp && OFFLINE ? '<span class="tag">이 기기 전용</span>' : MODE === 'admin' ? '<span class="tag warn">최고관리자</span>' : MODE === 'teacher' ? '<span class="tag vac">강사용 조회 · 읽기 전용</span>' : '';
+  who.innerHTML = inApp && DEMO ? '<span class="tag gold">체험 모드 · 예시 학교</span>' : inApp && CUR ? `<span class="tag ${ADMIN_VIEW || LINK_MODE === 'view' ? 'warn' : 'acc'}">${ADMIN_VIEW ? '관리자 보기' : '학교'} · ${esc(CUR)}${LINK_MODE ? (LINK_MODE === 'view' ? ' · 보기 전용 링크' : ' · 링크 접속') : ''}</span>` : inApp && OFFLINE ? '<span class="tag">이 기기 전용</span>' : MODE === 'admin' ? '<span class="tag warn">최고관리자</span>' : MODE === 'teacher' ? '<span class="tag vac">강사용 조회 · 읽기 전용</span>' : '';
   $$('.app-only,.srv-only,.ro-hide,.owner-only').forEach((el) => {
     const c = el.classList;
     const hide = (c.contains('app-only') && !inApp) || (c.contains('ro-hide') && RO) || (c.contains('srv-only') && !(inApp && CUR && !RO)) || (c.contains('owner-only') && !(IS_OWNER && MODE !== 'admin'));
@@ -952,7 +1043,7 @@ function render() {
     const n = i + 1, done = stepDone(n) && S.step !== n;
     return `<button class="step ${S.step === n ? 'on' : ''} ${done ? 'done' : ''}" data-step="${n}"><span class="n">${done ? '✓' : n}</span><span class="t">${m[0]}<small>${m[1]}</small></span></button>`;
   }).join('');
-  $('#main').innerHTML = (DEMO ? `<div class="alert info ro-banner"><div><b>체험 모드</b> · 예시 학교 자료입니다. 마음대로 바꿔 봐도 되며, 바꾼 내용은 어디에도 저장되지 않습니다.</div><span class="sp"></span><button class="btn sm" data-act="toGate">체험 끝내기</button></div>` : '') + (VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>${esc(VIEW_YEAR)}학년도 (${Number(VIEW_YEAR) > Number(curYear()) ? '보관된 다음' : '지난'} 학년도) · 조회 전용</b> · 보관된 자료라 고칠 수 없습니다. 통계 확인과 엑셀 저장은 할 수 있습니다.</div><span class="sp"></span>${!ADMIN_VIEW ? `<button class="btn sm" data-act="makeCurrentYear">이 학년도를 현재 학년도로 바꾸기</button>` : ''}<button class="btn sm" data-act="backCurrentYear">현재 학년도(${esc(curYear())})로 돌아가기</button></div>` : '') + (ADMIN_VIEW ? `<div class="alert warn ro-banner"><div><b>최고관리자 보기 모드</b> · ${esc(S.info.school || CUR)} (${esc(CUR)})의 입력 내용을 읽기 전용으로 보고 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="backAdmin">← 학교 목록</button></div>` : '') + [null, renderStep1, renderStep2, renderStep3, renderStep4, renderChanges, renderStep5][S.step]();
+  $('#main').innerHTML = (LINK_MODE === 'view' && !VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>보기 전용 링크</b>로 열었습니다 · 입력 내용과 통계를 볼 수 있지만 고칠 수는 없습니다. 엑셀 저장·인쇄는 할 수 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="logout">나가기</button></div>` : '') + (DEMO ? `<div class="alert info ro-banner"><div><b>체험 모드</b> · 예시 학교 자료입니다. 마음대로 바꿔 봐도 되며, 바꾼 내용은 어디에도 저장되지 않습니다.</div><span class="sp"></span><button class="btn sm" data-act="toGate">체험 끝내기</button></div>` : '') + (VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>${esc(VIEW_YEAR)}학년도 (${Number(VIEW_YEAR) > Number(curYear()) ? '보관된 다음' : '지난'} 학년도) · 조회 전용</b> · 보관된 자료라 고칠 수 없습니다. 통계 확인과 엑셀 저장은 할 수 있습니다.</div><span class="sp"></span>${!ADMIN_VIEW ? `<button class="btn sm" data-act="makeCurrentYear">이 학년도를 현재 학년도로 바꾸기</button>` : ''}<button class="btn sm" data-act="backCurrentYear">현재 학년도(${esc(curYear())})로 돌아가기</button></div>` : '') + (ADMIN_VIEW ? `<div class="alert warn ro-banner"><div><b>최고관리자 보기 모드</b> · ${esc(S.info.school || CUR)} (${esc(CUR)})의 입력 내용을 읽기 전용으로 보고 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="backAdmin">← 학교 목록</button></div>` : '') + [null, renderStep1, renderStep2, renderStep3, renderStep4, renderChanges, renderStep5][S.step]();
   updateSaveUI();
 }
 const navBar = (nextLabel = '다음 단계') => `<div class="nav no-print">${S.step > 1 ? `<button class="btn" data-go="${S.step - 1}">← 이전</button>` : '<span></span>'}${S.step < LAST_STEP ? `<button class="btn pri" data-go="${S.step + 1}">${nextLabel} →</button>` : ''}</div>`;
@@ -969,6 +1060,7 @@ function renderStep1() {
       <div class="field"><label>담당자 <span class="opt">(선택)</span></label><input class="in" data-b="info.manager" value="${esc(i.manager)}" placeholder="예: 늘봄지원실"></div>
     </div>
     ${!RO ? `<div class="sec rollover-box"><div class="sec-h" style="margin:0"><div><h3 style="margin:0">학년도 전환</h3><div class="help" style="margin:2px 0 0">학년말에 누르세요. 분류·프로그램·강사는 그대로 복사되고, 학사일정은 새 학년도에 맞게 다시 준비합니다. ${esc(i.year)}학년도 자료는 조회 전용으로 보관되며, 잘못 전환했으면 ‘◀ 되돌리기’로 다시 현재 학년도로 만들 수 있습니다.${YEARS.length ? ` 보관된 학년도: ${YEARS.map(esc).join(', ')}` : ''}</div></div><span class="sp"></span>${i.year && allYears().includes(String(Number(i.year) - 1)) ? `<button class="btn" data-act="revertYear" title="보관된 ${Number(i.year) - 1}학년도를 다시 현재 학년도로">◀ ${Number(i.year) - 1}학년도로 되돌리기</button>` : ''}<button class="btn pri" data-act="rollover" ${i.year ? '' : 'disabled'}>${i.year ? Number(i.year) + 1 + '학년도로 ' + (allYears().includes(String(Number(i.year) + 1)) ? '다시 ' : '') + '전환' : '학년도 입력 필요'}</button></div></div>` : ''}
+    ${linkSection()}
     <div class="sec"><div class="field"><label>학기</label>
       <div class="seg" data-seg="info.semester">${['1학기', '2학기', '연간'].map((x) => `<button class="${i.semester === x ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>
       <div class="help">학기별 집계는 2단계의 ‘2학기 시작일’을 기준으로 나뉩니다.</div></div></div>
@@ -2317,8 +2409,9 @@ const ACTIONS = {
   backCurrentYear() { switchYear(String(curYear())); },
   rollover() { rolloverModal(); },
   toGate() { if (SHARE_HASH_RE.test(location.hash)) { try { history.replaceState(null, '', location.pathname); } catch (e) { location.hash = ''; } } TEACHER = null; DEMO = false; ADMIN_VIEW = false; VIEW_YEAR = null; S_CURRENT = null; YEARS = []; MODE = 'gate'; CUR = null; RO = false; OFFLINE = false; S = blankState(); render(); },
-  logout() { if (VIEW_YEAR) { S = S_CURRENT; VIEW_YEAR = null; RO = ADMIN_VIEW; } if (ADMIN_VIEW) return ACTIONS.backAdmin(); if (OFFLINE || DEMO) { ACTIONS.toGate(); return; } logout(); },
-  changePw() { changePassword(false); },
+  logout() { if (VIEW_YEAR) { S = S_CURRENT; VIEW_YEAR = null; RO = ADMIN_VIEW || LINK_MODE === 'view'; } if (ADMIN_VIEW) return ACTIONS.backAdmin(); if (OFFLINE || DEMO) { ACTIONS.toGate(); return; } logout(); },
+  changePw() { if (LINK_MODE) return toast('바로 접속 링크로 들어온 경우에는 비밀번호를 바꿀 수 없습니다. 학교 비밀번호로 로그인하세요.'); changePassword(false); },
+  accessLinks() { accessLinksModal(); },
   async offline() {
     const local = await loadDevice();
     OFFLINE = true; DEMO = false; CUR = null; RO = false; MODE = 'app';
@@ -2580,17 +2673,21 @@ async function boot() {
   $('#fileIn').addEventListener('change', onFile);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#modal').classList.remove('open'); });
   const hashCode = () => { const m = location.hash.match(SHARE_HASH_RE); return m ? m[1] : null; };
-  window.addEventListener('hashchange', () => { const c = hashCode(); if (c) openTeacher(c); });
+  window.addEventListener('hashchange', () => { const c = hashCode(); if (c) return openTeacher(c); const l = location.hash.match(LINK_HASH_RE); if (l) openAccessLink(l[1], l[2]); });
   MODE = hashCode() ? 'teacher' : 'gate'; if (MODE === 'teacher') TEACHER = { code: hashCode(), payload: null }; render();
   await initCapabilities();
   if (hashCode()) { openTeacher(hashCode()); return; }
+  const lm = location.hash.match(LINK_HASH_RE);
+  if (lm) { await openAccessLink(lm[1], lm[2]); return; }
   const ses = getSession();
   if (CONN === 'ok' && ses && ses.code && BE === 'http') {
-    try { const r = await api('GET', '/school', null, ses.token); await enterSchool(ses.code, r.school); return; }
+    try { const r = await api('GET', '/school', null, ses.token); await enterSchool(ses.code, r.school, { linkMode: ses.link || '' }); return; }
     catch (e) { if (e && e.status === 401) setSession(null); }
   } else if (CONN === 'ok' && ses && ses.code) {
     try {
       const snap = await withTimeout(schoolRef(ses.code).get());
+      const lt = String(ses.token || '').match(/^link:(edit|view):(.+)$/);
+      if (snap.exists && lt && ((snap.data().links || {})[lt[1]] === lt[2])) { await enterSchool(ses.code, snap.data(), { linkMode: lt[1] }); return; }
       if (snap.exists && snap.data().pwHash === ses.token) { await enterSchool(ses.code, snap.data()); return; }
       setSession(null);
     } catch (e) { /* 첫 화면으로 */ }

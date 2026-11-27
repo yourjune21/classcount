@@ -59,6 +59,8 @@ Node 18 이상이면 되고, 설치할 패키지는 없습니다(`dev`·`deploy`
 | `GET /api/school/backups/<id>` | 학교 | 백업 자료 |
 | `POST /api/school/password` | 학교 | 비밀번호 변경 |
 | `POST /api/school/rollover` | 학교 | 학년도 전환(현재 자료 보관 + 새 자료) |
+| `POST /api/login-link` | – | 바로 접속 링크 로그인(`code`, `key`) → 학교 토큰(`lk`: edit/view). 10회 실패 10분 잠금 |
+| `GET/POST /api/school/links` | 학교(비밀번호 로그인만) | 링크 조회 / 만들기·끄기(`mode`: edit·view, `action`: new·off). 비밀번호 변경·초기화 시 모두 꺼짐 |
 | `POST /api/school/switch-year` | 학교 | 현재 학년도 바꾸기(`toYear`: 보관된 학년도를 현재로, 지금 학년도는 보관). 전환 되돌리기·다시 전환에 사용, `baseUpdatedAt` 충돌 검사 |
 | `GET /api/school/archive/<학년도>` | 학교 | 지난 학년도 자료 |
 | `GET /api/t/<6자리>` | – | 강사용 조회(수업료·메모 제외) |

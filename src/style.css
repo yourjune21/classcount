@@ -587,3 +587,9 @@ body.pv-print .pv-content .month,body.pv-print .pv-content .qcard,body.pv-print 
 .wk .c-fill,.wk .c-fill.c-sel{background:#ffe6b8 !important;color:#8a4f00 !important;font-weight:700}
 .legend i.c-fill{background:#ffe6b8}
 .app-footer .credit{flex-basis:100%;text-align:center;margin-top:2px;color:var(--ink2)}
+/* 바로 접속 링크 */
+.lk-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:#fff}
+.lk-h{display:flex;gap:8px;align-items:center}
+.lk-url{display:flex;gap:6px}
+.lk-url .in{flex:1;min-width:0;font-size:12.5px;background:#f7f7f4}
+.lk-act{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
