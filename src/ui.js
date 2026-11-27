@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.16.1';
 const APP_DATE = '2026-11-27';
 const CHANGELOG = [
+  ['1.16.1', '2026-11-27', '날짜 입력칸의 달력이 학사일정 기간(예: 2027학년도는 2027.3.)부터 열리도록 수정. 방학 시작일을 넣고 바로 종료일 칸을 누르면 입력칸(날짜 선택 창)이 사라지던 오류 수정'],
   ['1.16.0', '2026-11-27', '학년도 되돌리기: 보관된 학년도를 다시 현재 학년도로 바꿀 수 있음(예: 2027학년도로 전환한 뒤 2026학년도로 되돌리기). 바뀐 쪽 학년도 자료는 지우지 않고 보관하며, 같은 학년도로 다시 전환하면 보관해 둔 자료를 그대로 불러옴. 자료가 많을 때 기기 저장 쿠키가 너무 커져 페이지가 열리지 않을 수 있던 문제 수정(쿠키는 압축본 10KB까지만, 나머지는 브라우저 저장소)'],
   ['1.15.1', '2026-11-19', '화면 맨 아래에 제작자 표기'],
   ['1.15.0', '2026-11-19', '‘수업이 빠진 달은 5주차로 채우기’: 5주차 미운영이어도 그 달 1~4주차 수업이 공휴일·학교 휴업일로 빠지면 빠진 횟수만큼 같은 달 5주차로 보충 (3단계). 달력·수업일 목록·분기별 통계(‘5주차 보충’ 열)·확인서·강사 화면에 표시. 분기별 표의 ‘휴강·보강’과 ‘5주차 제외’ 열 순서가 어긋나던 문제 수정'],
@@ -916,6 +917,17 @@ function changelogModal() {
     ${CHANGELOG.map(([v, d, t]) => `<tr><td class="num"><b>v${v}</b></td><td class="num muted">${d}</td><td style="white-space:normal">${esc(t)}</td></tr>`).join('')}
     </tbody></table></div>`, '닫기', null, '');
 }
+// 날짜 입력칸 범위: 학사일정 기간이 정해져 있으면 그 기간으로 → 달력이 학년도 안의 달(예: 미리 입력하는 2027학년도는 2027.3.)부터 열림
+// 학년도 시작·종료일 자체와 연도 확인이 필요한 칸은 넓게 둠
+function setDateRanges() {
+  const a = S.cal && S.cal.start, b = S.cal && S.cal.end;
+  const okRange = !isNaN(d2n(a)) && !isNaN(d2n(b)) && d2n(a) <= d2n(b);
+  $$('input[type=date]').forEach((i) => {
+    const p = i.dataset.b || '';
+    if (okRange && p && p !== 'cal.start' && p !== 'cal.end' && !p.startsWith('info.')) { i.min = a; i.max = b; }
+    else { i.min = YEAR_MIN + '-01-01'; i.max = YEAR_MAX + '-12-31'; }
+  });
+}
 // 휴대폰 화면: 입력 표를 카드로 바꿔 보여 줄 때 칸 이름(제목)을 붙임
 function labelEditCells() {
   $$('table.t.edit').forEach((t) => {
@@ -926,7 +938,7 @@ function labelEditCells() {
 function render() {
   renderHeader();
   renderFooter();
-  setTimeout(() => { $$('input[type=date]').forEach((i) => { i.min = YEAR_MIN + '-01-01'; i.max = YEAR_MAX + '-12-31'; }); labelEditCells(); }, 0);
+  setTimeout(() => { setDateRanges(); labelEditCells(); }, 0);
   if (MODE !== 'app') {
     $('#subTitle').textContent = MODE === 'admin' ? '최고관리자 · 전체 학교 관리' : MODE === 'teacher' ? '강사용 수업 조회' : '학사일정 기반 강사별·분기별 수업시수 계산';
     $('#steps').innerHTML = ''; $('#steps').style.display = 'none';
@@ -2093,7 +2105,12 @@ document.addEventListener('pointerdown', () => (pointerIsDown = true), true);
 document.addEventListener('pointerup', () => { pointerIsDown = false; if (pendingRender) setTimeout(() => { pendingRender = false; rerenderKeepFocus(); }, 0); }, true);
 let pendingDateRender = false;
 document.addEventListener('focusout', (e) => {
-  if (pendingDateRender && e.target && e.target.type === 'date') { pendingDateRender = false; setTimeout(scheduleRender, 0); }
+  if (!pendingDateRender) return;
+  // 다른 입력칸으로 옮겨 가는 중(예: 방학 시작일 → 종료일)에는 다시 그리지 않음.
+  // 다시 그리면 방금 누른 입력칸이 새로 만들어져 날짜 선택 창이 닫히고 입력칸이 사라진 것처럼 보임
+  const nx = e.relatedTarget;
+  if (nx && nx.matches && nx.matches('input, select, textarea')) return;
+  pendingDateRender = false; setTimeout(scheduleRender, 0);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.type === 'date') { e.preventDefault(); e.target.blur(); } });
 function scheduleRender() { if (pointerIsDown) pendingRender = true; else rerenderKeepFocus(); }
