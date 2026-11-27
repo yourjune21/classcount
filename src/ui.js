@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.16.1';
+const APP_VERSION = '1.16.2';
 const APP_DATE = '2026-11-27';
 const CHANGELOG = [
+  ['1.16.2', '2026-11-27', '2단계 학사일정: 방학 일정을 1·2학기 칸 안이 아니라 학기 칸 아래 별도 ‘방학’ 칸으로 모음'],
   ['1.16.1', '2026-11-27', '날짜 입력칸의 달력이 학사일정 기간(예: 2027학년도는 2027.3.)부터 열리도록 수정. 방학 시작일을 넣고 바로 종료일 칸을 누르면 입력칸(날짜 선택 창)이 사라지던 오류 수정'],
   ['1.16.0', '2026-11-27', '학년도 되돌리기: 보관된 학년도를 다시 현재 학년도로 바꿀 수 있음(예: 2027학년도로 전환한 뒤 2026학년도로 되돌리기). 바뀐 쪽 학년도 자료는 지우지 않고 보관하며, 같은 학년도로 다시 전환하면 보관해 둔 자료를 그대로 불러옴. 자료가 많을 때 기기 저장 쿠키가 너무 커져 페이지가 열리지 않을 수 있던 문제 수정(쿠키는 압축본 10KB까지만, 나머지는 브라우저 저장소)'],
   ['1.15.1', '2026-11-19', '화면 맨 아래에 제작자 표기'],
@@ -989,15 +990,33 @@ function renderStep2() {
     return `${fmtDate(c.sem2Start)} ~ ${fmtDate(c.end)}`;
   };
   const semBlock = (s) => {
-    const vacs = c.vacations.map((v, idx) => ({ v, idx })).filter((x) => semOfItem(x.v) === s);
     const cls = c.closures.map((h, idx) => ({ h, idx })).filter((x) => semOfItem(x.h) === s).sort((a, b) => ((a.h.start || '9') < (b.h.start || '9') ? -1 : 1));
     const openDays = days.filter((d) => d.sem === s && d.dow > 0 && d.dow < 6 && !d.closure && !(d.vac && !d.vac.run)).length;
     const open = S.ui.semOpen[s] !== false;
     return `<div class="fold ${open ? '' : 'closed'}">
       <div class="fold-h" data-fold-sem="${s}"><span class="car">▼</span><h3>${s}학기</h3><span class="meta">${esc(semRange(s))}</span>
-        <span class="tag vac">방학 ${vacs.length}</span><span class="tag hol">휴업일 ${cls.length}건</span>${days.length ? `<span class="tag acc">평일 운영 가능 ${openDays}일</span>` : ''}<span class="sp"></span></div>
+        <span class="tag hol">휴업일 ${cls.length}건</span>${days.length ? `<span class="tag acc">평일 운영 가능 ${openDays}일</span>` : ''}<span class="sp"></span></div>
       <div class="fold-b">
-        <div class="sub-h"><h4>방학</h4><span class="help" style="margin:0">방학 중 방과후를 운영하면 ‘운영’을 켜 두세요.</span><span class="sp"></span><button class="btn sm" data-act="addVac" data-sem="${s}">+ 방학 추가</button></div>
+        <div class="sub-h"><h4>휴업일 · 방과후 미운영일</h4><span class="sp"></span><button class="btn sm" data-act="pasteClosures" data-sem="${s}">여러 줄 붙여넣기</button><button class="btn sm" data-act="addClosure" data-sem="${s}">+ 추가</button></div>
+        <div class="tbl-wrap" style="max-height:440px"><table class="t edit m-cls"><thead><tr><th>시작일</th><th>종료일 <span class="muted">(기간일 때)</span></th><th style="width:30%">명칭</th><th>구분</th><th></th></tr></thead><tbody>
+        ${cls.map(({ h, idx }) => `<tr class="${h.type === '공휴일' ? 'row-hol' : 'row-sch'}">
+            <td><input class="in sm" type="date" data-b="cal.closures.${idx}.start" value="${esc(h.start)}"></td>
+            <td><input class="in sm" type="date" data-b="cal.closures.${idx}.end" value="${esc(h.end)}"></td>
+            <td><input class="in sm" data-b="cal.closures.${idx}.name" value="${esc(h.name)}" placeholder="예: 개교기념일"></td>
+            <td><select class="in sm" data-b="cal.closures.${idx}.type">${CLOSURE_TYPES.map((t) => `<option ${h.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+            <td class="r"><button class="btn sm icon ghost danger" data-del="cal.closures.${idx}" title="삭제">✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">휴업일이 없습니다.</td></tr>'}
+        </tbody></table></div>
+      </div></div>`;
+  };
+  const vacBlock = () => {
+    const vacs = c.vacations.map((v, idx) => ({ v, idx })).sort((x, y) => ((x.v.start || x.v.end || '9') < (y.v.start || y.v.end || '9') ? -1 : 1));
+    const open = S.ui.semOpen.v !== false;
+    const runN = vacs.filter((x) => x.v.run).length;
+    return `<div class="fold ${open ? '' : 'closed'}">
+      <div class="fold-h" data-fold-sem="v"><span class="car">▼</span><h3>방학</h3><span class="meta">여름방학 · 겨울방학 등</span>
+        <span class="tag vac">방학 ${vacs.length}</span>${vacs.length ? `<span class="tag ${runN ? 'acc' : 'warn'}">방과후 운영 ${runN}</span>` : ''}<span class="sp"></span></div>
+      <div class="fold-b">
+        <div class="sub-h" style="margin-top:0"><h4>방학 일정</h4><span class="help" style="margin:0">방학 중 방과후를 운영하면 ‘운영’을 켜 두세요.</span><span class="sp"></span><button class="btn sm" data-act="addVac">+ 방학 추가</button></div>
         <div class="tbl-wrap"><table class="t edit m-vac"><thead><tr><th style="width:26%">이름</th><th>시작일</th><th>종료일</th><th class="c">방과후 운영</th><th class="r">평일</th><th></th></tr></thead><tbody>
         ${vacs.map(({ v, idx }) => {
           const a = d2n(v.start), b = d2n(v.end);
@@ -1010,20 +1029,11 @@ function renderStep2() {
             <td class="r"><button class="btn sm icon ghost danger" data-del="cal.vacations.${idx}" title="삭제">✕</button></td></tr>`;
         }).join('') || '<tr><td colspan="6" class="empty">방학이 없습니다.</td></tr>'}
         </tbody></table></div>
-        <div class="sub-h"><h4>휴업일 · 방과후 미운영일</h4><span class="sp"></span><button class="btn sm" data-act="pasteClosures" data-sem="${s}">여러 줄 붙여넣기</button><button class="btn sm" data-act="addClosure" data-sem="${s}">+ 추가</button></div>
-        <div class="tbl-wrap" style="max-height:440px"><table class="t edit m-cls"><thead><tr><th>시작일</th><th>종료일 <span class="muted">(기간일 때)</span></th><th style="width:30%">명칭</th><th>구분</th><th></th></tr></thead><tbody>
-        ${cls.map(({ h, idx }) => `<tr class="${h.type === '공휴일' ? 'row-hol' : 'row-sch'}">
-            <td><input class="in sm" type="date" data-b="cal.closures.${idx}.start" value="${esc(h.start)}"></td>
-            <td><input class="in sm" type="date" data-b="cal.closures.${idx}.end" value="${esc(h.end)}"></td>
-            <td><input class="in sm" data-b="cal.closures.${idx}.name" value="${esc(h.name)}" placeholder="예: 개교기념일"></td>
-            <td><select class="in sm" data-b="cal.closures.${idx}.type">${CLOSURE_TYPES.map((t) => `<option ${h.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-            <td class="r"><button class="btn sm icon ghost danger" data-del="cal.closures.${idx}" title="삭제">✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">휴업일이 없습니다.</td></tr>'}
-        </tbody></table></div>
       </div></div>`;
   };
   return `<div class="card">
     <h2>2. 학사일정</h2>
-    <p class="lead">학년도 기간과 2학기 시작일을 먼저 넣고, 학기별로 방학과 휴업일을 입력하세요. 휴업일과 ‘방과후 미운영’ 방학에는 수업시수가 계산되지 않습니다. 날짜를 입력하면 해당 학기로 자동 분류됩니다.</p>
+    <p class="lead">학년도 기간과 2학기 시작일을 먼저 넣고, 학기별 휴업일과 아래 방학 일정을 입력하세요. 휴업일과 ‘방과후 미운영’ 방학에는 수업시수가 계산되지 않습니다. 날짜를 입력하면 해당 학기로 자동 분류됩니다.</p>
     <div class="grid g4">
       <div class="field"><label>학년도 시작일</label><input class="in ${bad('start')}" type="date" data-b="cal.start" value="${esc(c.start)}"></div>
       <div class="field"><label>학년도 종료일</label><input class="in ${bad('end')}" type="date" data-b="cal.end" value="${esc(c.end)}"></div>
@@ -1039,7 +1049,7 @@ function renderStep2() {
       <span class="sp"></span>
       <button class="btn sm ghost" data-act="semAll" data-v="1">모두 펼치기</button><button class="btn sm ghost" data-act="semAll" data-v="0">모두 접기</button>
     </div>
-    ${semBlock(1)}${semBlock(2)}
+    ${semBlock(1)}${semBlock(2)}${vacBlock()}
     <div class="help" style="margin-top:10px">공휴일 자동 추가는 우주항공청 월력요항(2026~2028년, 노동절·제헌절 포함)과 음력 환산 예정일(2029~2030년), 최고관리자가 추가한 공휴일(임시공휴일·선거일 등) 기준이며 주말과 겹친 날은 생략합니다. 재량휴업일·개교기념일 등은 학교 학사일정에 맞게 추가하세요.</div>
     ${navBar()}
   </div>`;
@@ -2316,9 +2326,9 @@ const ACTIONS = {
   },
   async restoreOffline() { await ACTIONS.offline(); $('#fileIn').click(); },
   defaultYear() { const y = Number(S.info.year); S.cal.start = y + '-03-01'; S.cal.end = n2d(d2n((y + 1) + '-03-01') - 1); save(); rerenderSoft(); },
-  semAll(t) { S.ui.semOpen = { 1: t.dataset.v === '1', 2: t.dataset.v === '1' }; save(); rerenderSoft(); },
+  semAll(t) { S.ui.semOpen = { 1: t.dataset.v === '1', 2: t.dataset.v === '1', v: t.dataset.v === '1' }; save(); rerenderSoft(); },
   groupAll(t) { S.groups.forEach((g) => (g.collapsed = t.dataset.v === '1')); save(); rerenderSoft(); },
-  addVac(t) { const s = +t.dataset.sem; S.cal.vacations.push({ id: uid(), sem: s, name: '', start: '', end: '', run: true }); S.ui.semOpen[s] = true; save(); rerenderSoft(); },
+  addVac() { const s = S.cal.vacations.some((v) => semOfItem(v) === 1) ? 2 : 1; S.cal.vacations.push({ id: uid(), sem: s, name: '', start: '', end: '', run: true }); S.ui.semOpen.v = true; save(); rerenderSoft(); },
   addClosure(t) { const s = +t.dataset.sem; S.cal.closures.push({ id: uid(), sem: s, start: '', end: '', name: '', type: '재량휴업일' }); S.ui.semOpen[s] = true; save(); rerenderSoft(); },
   holIgnore() { S.cal.holIgnore = [...new Set([...(S.cal.holIgnore || []), ...missingHolidays().map((h) => h.date)])]; save(); rerenderSoft(); toast('이 공휴일들은 앞으로 안내하지 않습니다. 필요하면 ‘공휴일 자동 추가’로 넣을 수 있습니다.'); },
   autoHol() {
