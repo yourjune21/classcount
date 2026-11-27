@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.15.1';
-const APP_DATE = '2026-11-19';
+const APP_VERSION = '1.16.0';
+const APP_DATE = '2026-11-27';
 const CHANGELOG = [
+  ['1.16.0', '2026-11-27', '학년도 되돌리기: 보관된 학년도를 다시 현재 학년도로 바꿀 수 있음(예: 2027학년도로 전환한 뒤 2026학년도로 되돌리기). 바뀐 쪽 학년도 자료는 지우지 않고 보관하며, 같은 학년도로 다시 전환하면 보관해 둔 자료를 그대로 불러옴. 자료가 많을 때 기기 저장 쿠키가 너무 커져 페이지가 열리지 않을 수 있던 문제 수정(쿠키는 압축본 10KB까지만, 나머지는 브라우저 저장소)'],
   ['1.15.1', '2026-11-19', '화면 맨 아래에 제작자 표기'],
   ['1.15.0', '2026-11-19', '‘수업이 빠진 달은 5주차로 채우기’: 5주차 미운영이어도 그 달 1~4주차 수업이 공휴일·학교 휴업일로 빠지면 빠진 횟수만큼 같은 달 5주차로 보충 (3단계). 달력·수업일 목록·분기별 통계(‘5주차 보충’ 열)·확인서·강사 화면에 표시. 분기별 표의 ‘휴강·보강’과 ‘5주차 제외’ 열 순서가 어긋나던 문제 수정'],
   ['1.14.0', '2026-11-19', '5주차 수업을 분류(카테고리)별로 운영/미운영 설정 (3단계). 우선순위: 프로그램 개별 설정 → 분류 설정 → 전체 설정. 4단계 분류 머리줄과 주차별 통계에 표시'],
@@ -127,18 +128,30 @@ function writeCookie(k, v, del) {
   const attrs = '; path=/; max-age=' + (del ? 0 : 60 * 60 * 24 * 400) + (location.protocol === 'https:' ? '; SameSite=None; Secure' : '; SameSite=Lax');
   try { document.cookie = k + '=' + v + attrs; } catch (e) {}
 }
+// 쿠키는 모든 요청에 실려 가므로 작게 유지: 압축해서 최대 COOKIE_MAX_CHUNKS조각(약 10KB)까지만, 지난 학년도(_archive)는 넣지 않음.
+// 그보다 크면 쿠키를 비우고 로컬 저장소(localStorage)에만 보관. (쿠키가 너무 크면 서버가 페이지를 거절함: 431 오류)
+const COOKIE_MAX_CHUNKS = 3, COOKIE_CHUNK = 3500;
+function clearDeviceCookies() {
+  const ck = readCookies(), old = Math.max(Number(ck[STORE + '_n']) || 0, 40);
+  for (let i = 0; i < old; i++) if ((STORE + '_' + i) in ck) writeCookie(STORE + '_' + i, '', true);
+  writeCookie(STORE + '_n', '0');
+}
 async function saveDevice() {
   if (VIEW_YEAR) return false;            // 지난 학년도를 보는 중에는 기기 저장본을 덮어쓰지 않음
-  const json = JSON.stringify(snapshot());
+  const snap = snapshot(), json = JSON.stringify(snap);
   let cookieOk = false;
   try {
-    const packed = await packStr(json);
-    const size = 3500, n = Math.ceil(packed.length / size);
-    const old = Number(readCookies()[STORE + '_n']) || 0;
-    for (let i = 0; i < n; i++) writeCookie(STORE + '_' + i, packed.slice(i * size, (i + 1) * size));
-    for (let i = n; i < old; i++) writeCookie(STORE + '_' + i, '', true);
-    writeCookie(STORE + '_n', String(n));
-    cookieOk = Number(readCookies()[STORE + '_n']) === n;
+    const lite = { ...snap }; delete lite._archive;
+    const packed = await packStr(JSON.stringify(lite));
+    const size = COOKIE_CHUNK, n = Math.ceil(packed.length / size);
+    if (n > COOKIE_MAX_CHUNKS) clearDeviceCookies();
+    else {
+      const old = Number(readCookies()[STORE + '_n']) || 0;
+      for (let i = 0; i < n; i++) writeCookie(STORE + '_' + i, packed.slice(i * size, (i + 1) * size));
+      for (let i = n; i < old; i++) writeCookie(STORE + '_' + i, '', true);
+      writeCookie(STORE + '_n', String(n));
+      cookieOk = Number(readCookies()[STORE + '_n']) === n;
+    }
   } catch (e) {}
   // 쿠키가 막힌 브라우저(타사 쿠키 차단 등)를 위해 로컬 저장소에도 함께 보관
   try { localStorage.setItem(STORE + '_json', json); } catch (e) {}
@@ -151,7 +164,11 @@ async function loadDevice() {
     if (n) { let p = ''; for (let i = 0; i < n; i++) p += ck[STORE + '_' + i] || ''; fromCookie = JSON.parse(await unpackStr(p)); }
   } catch (e) { fromCookie = null; }
   try { const r = localStorage.getItem(STORE + '_json'); if (r) fromLocal = JSON.parse(r); } catch (e) {}
-  if (fromCookie && fromLocal) return (fromLocal.savedAt || 0) > (fromCookie.savedAt || 0) ? fromLocal : fromCookie;
+  if (fromCookie && fromLocal) {
+    if ((fromLocal.savedAt || 0) >= (fromCookie.savedAt || 0)) return fromLocal;
+    if (!fromCookie._archive && fromLocal._archive && (fromLocal._school || null) === (fromCookie._school || null)) fromCookie._archive = fromLocal._archive;   // 쿠키에는 지난 학년도가 없으므로 로컬 저장소에서 가져옴
+    return fromCookie;
+  }
   return fromCookie || fromLocal;
 }
 /* ================= 학교 계정 · 서버 저장 ================= */
@@ -344,15 +361,21 @@ function updateSaveUI(text) {
     u.style.display = show ? 'flex' : 'none';
   }
 }
-// 페이지를 떠날 때 아직 쿠키에 쓰지 못한 변경을 즉시(비압축) 기록
+// 페이지를 떠날 때 아직 저장하지 못한 변경을 즉시 기록: 로컬 저장소는 바로(동기) 쓰고, 쿠키는 작을 때만 비압축으로
 function flushCookieSync() {
   if (!cookiePending || VIEW_YEAR) return; cookiePending = false; clearTimeout(saveTimer);
-  const packed = 'u' + encodeURIComponent(JSON.stringify(snapshot())), size = 3500, n = Math.ceil(packed.length / size);
+  const snap = snapshot();
+  try { localStorage.setItem(STORE + '_json', JSON.stringify(snap)); } catch (e) {}
+  const lite = { ...snap }; delete lite._archive;
+  const packed = 'u' + encodeURIComponent(JSON.stringify(lite)), size = COOKIE_CHUNK, n = Math.ceil(packed.length / size);
+  if (n > COOKIE_MAX_CHUNKS) { writeCookie(STORE + '_n', '0'); return; }   // 크면 쿠키는 비우고(로컬 저장소가 최신) 다음 방문 때 압축본으로 다시 씀
   const old = Number(readCookies()[STORE + '_n']) || 0;
   for (let i = 0; i < n; i++) writeCookie(STORE + '_' + i, packed.slice(i * size, (i + 1) * size));
   for (let i = n; i < old; i++) writeCookie(STORE + '_' + i, '', true);
   writeCookie(STORE + '_n', String(n));
 }
+// 예전 버전이 남긴 큰 쿠키 정리 (모든 요청 머리글에 실려 431 오류를 낼 수 있음)
+(() => { try { const ck = readCookies(); const total = Object.keys(ck).filter((k) => k.startsWith(STORE + '_')).reduce((a, k) => a + ck[k].length, 0); if (total > COOKIE_MAX_CHUNKS * COOKIE_CHUNK + 200) { const n = Number(ck[STORE + '_n']) || 0; let p = ''; for (let i = 0; i < n; i++) p += ck[STORE + '_' + i] || ''; if (p) unpackStr(p).then((t) => { try { const o = JSON.parse(t), l = JSON.parse(localStorage.getItem(STORE + '_json') || 'null'); if (!l || (o.savedAt || 0) > (l.savedAt || 0)) localStorage.setItem(STORE + '_json', t); } catch (e) {} clearDeviceCookies(); }).catch(() => clearDeviceCookies()); else clearDeviceCookies(); } } catch (e) {} })();
 window.addEventListener('pagehide', () => { flushCookieSync(); if (remoteDirty) flushRemote(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushCookieSync(); if (remoteDirty) flushRemote(); } });
 window.addEventListener('beforeunload', (e) => {
@@ -392,7 +415,7 @@ async function enterSchool(code, doc, opts = {}) {
   CUR = code; OFFLINE = false; ADMIN_VIEW = !!opts.readonly; RO = ADMIN_VIEW; MODE = 'app'; SYNCED_SHARES = null;
   REMOTE_AT = doc.updatedAt || 0; LAST_SENT = null; CONFLICT = false; remoteDirty = false; remoteDirtySince = 0;
   VIEW_YEAR = null; S_CURRENT = null;
-  CLAUDE_ARCHIVE = (BE === 'claude' && doc.archive) || {};
+  CLAUDE_ARCHIVE = Object.fromEntries(Object.entries((BE === 'claude' && doc.archive) || {}).filter(([, v]) => v));   // 빈 값 = 현재 학년도로 되돌려 보관에서 뺀 학년도
   YEARS = BE === 'http' ? (doc.years || []) : Object.keys(CLAUDE_ARCHIVE).sort();
   if (!RO && local && local._school === code && (local.savedAt || 0) > ((st && st.savedAt) || 0)) { st = local; remoteDirty = true; }
   const needShares = !!(st && (st.depts || []).some((d) => !/^[A-Za-z0-9]{6}$/.test(d.share || '')));
@@ -583,7 +606,7 @@ function shiftYear(iso, add = 1) {
 function rolloverModal() {
   const y = Number(S.info.year), ny = y + 1;
   if (!y) return toast('1단계에서 학년도를 먼저 입력하세요.');
-  if (allYears().includes(String(ny))) return toast(ny + '학년도 자료가 이미 있습니다.');
+  if (allYears().includes(String(ny))) return switchCurrentModal(String(ny));   // 되돌리기 전에 만든 다음 학년도 자료가 보관돼 있으면 그대로 다시 불러옴
   const nonHol = S.cal.closures.filter((c) => c.type !== '공휴일').length;
   modal(`${ny}학년도로 전환`, `<p><b>${esc(S.info.school)}</b>의 ${y}학년도 자료를 보관하고 ${ny}학년도를 시작합니다. 전환 뒤 ${y}학년도는 상단의 학년도 선택에서 <b>조회만</b> 할 수 있습니다.</p>
     <div class="ro-opts">
@@ -633,7 +656,7 @@ async function doRollover(opt) {
       } else {
         const sn = await withTimeout(schoolRef(CUR).get());
         if (sn.exists && sn.data().archive && sn.data().archive[y]) throw { code: 'http', message: y + '학년도는 이미 보관되어 있습니다.' };
-        const at = Date.now(); await schoolRef(CUR).update({ archive: { [y]: JSON.stringify(archived) }, json: JSON.stringify(nx), ...meta, updatedAt: at }); REMOTE_AT = at; LAST_SENT = null;
+        const at = Date.now(); await schoolRef(CUR).update({ archive: { ...CLAUDE_ARCHIVE, [y]: JSON.stringify(archived) }, json: JSON.stringify(nx), ...meta, updatedAt: at }); REMOTE_AT = at; LAST_SENT = null;
         CLAUDE_ARCHIVE[y] = JSON.stringify(archived); YEARS = Object.keys(CLAUDE_ARCHIVE).sort();
       }
       normalize(nx); S._school = CUR; remoteDirty = false;
@@ -647,6 +670,62 @@ async function doRollover(opt) {
     S.step = 2; render(); window.scrollTo(0, 0);
     toast(`${nx.info.year}학년도로 전환했습니다. 학사일정(방학·휴업일)과 분기를 확인·수정하세요.`);
   } catch (e) { toast(dbErrText(e)); }
+}
+
+// ---- 현재 학년도 바꾸기 (학년도 전환 되돌리기 포함) ----
+function switchCurrentModal(toYear) {
+  toYear = String(toYear);
+  const cy = String(curYear());
+  if (!toYear || toYear === cy) return;
+  const back = Number(toYear) < Number(cy);
+  modal(back ? `${toYear}학년도로 되돌리기` : `${toYear}학년도로 전환`, `<p>${back
+      ? `보관된 <b>${esc(toYear)}학년도</b> 자료를 다시 <b>현재 학년도</b>로 만들어 고칠 수 있게 합니다. 지금의 <b>${esc(cy)}학년도</b> 자료는 지우지 않고 보관하며, 상단 학년도 선택에서 조회할 수 있습니다.`
+      : `<b>${esc(toYear)}학년도</b> 자료가 이미 보관되어 있습니다(전에 전환했다가 되돌린 자료). 새로 만들지 않고 <b>보관된 ${esc(toYear)}학년도 자료를 그대로 불러와</b> 현재 학년도로 만듭니다. 지금의 ${esc(cy)}학년도 자료는 보관됩니다.`}</p>
+    <ul class="help" style="margin:8px 0 0 18px;padding:0;line-height:1.7">
+      <li>강사용 링크는 현재 학년도의 수업을 보여 주므로, 바꾼 뒤에는 ${esc(toYear)}학년도 수업이 보입니다.</li>
+      <li>언제든 같은 방법으로 다시 바꿀 수 있습니다(${esc(cy)}학년도를 보는 화면에서 ‘이 학년도를 현재 학년도로 바꾸기’).</li>
+    </ul>`, back ? '되돌리기' : '불러와서 전환', () => { doSwitchCurrent(toYear); return true; });
+}
+async function doSwitchCurrent(toYear) {
+  try {
+    const base = VIEW_YEAR && S_CURRENT ? S_CURRENT : S;
+    const cy = String(base.info.year || '');
+    if (!cy) return toast('1단계에서 학년도를 먼저 입력하세요.');
+    if (CUR && !OFFLINE && !DEMO) {
+      if (VIEW_YEAR && S_CURRENT) { S = S_CURRENT; S_CURRENT = null; VIEW_YEAR = null; RO = false; }
+      if (remoteDirty) await flushRemote();
+      if (CONFLICT) return;
+      let target;
+      if (BE === 'http') {
+        const r = await api('POST', '/school/switch-year', { toYear, baseUpdatedAt: REMOTE_AT || undefined }, schoolToken());
+        YEARS = r.years; REMOTE_AT = r.updatedAt || REMOTE_AT; target = JSON.parse(r.json);
+      } else {
+        const curJson = JSON.stringify(snapshot()), tj = CLAUDE_ARCHIVE[toYear];
+        if (!tj) throw { code: 'http', message: '보관된 학년도를 찾을 수 없습니다.' };
+        target = JSON.parse(tj);
+        const at = Date.now(), meta = { name: target.info.school || S.info.school || '', year: target.info.year, groupCount: (target.groups || []).length, deptCount: (target.depts || []).length, teacherCount: new Set((target.depts || []).map((d) => d.teacher).filter(Boolean)).size };
+        await schoolRef(CUR).update({ archive: { ...CLAUDE_ARCHIVE, [cy]: curJson, [toYear]: '' }, json: tj, ...meta, updatedAt: at });   // 다른 학년도가 지워지지 않게 보관 목록 전체를 함께 씀
+        CLAUDE_ARCHIVE[cy] = curJson; delete CLAUDE_ARCHIVE[toYear]; YEARS = Object.keys(CLAUDE_ARCHIVE).sort(); REMOTE_AT = at;
+      }
+      LAST_SENT = null; remoteDirty = false;
+      try { localStorage.removeItem(STORE + '_json'); } catch (e) {}
+      const keepUi = S.ui; target.savedAt = Date.now(); normalize(target); S._school = CUR; S.ui = Object.assign(S.ui, { tab: keepUi.tab });
+      if (BE === 'claude') { SYNCED_SHARES = null; syncSharesClaude(); }
+      saveDevice();
+    } else {
+      // 이 기기 전용·체험: _archive 안에서 서로 바꿈
+      if (VIEW_YEAR && S_CURRENT) { S = S_CURRENT; S_CURRENT = null; VIEW_YEAR = null; RO = false; }
+      const arch = Object.assign({}, S._archive || {}), raw = arch[toYear];
+      if (!raw) return toast('보관된 학년도를 찾을 수 없습니다.');
+      const cur = JSON.parse(JSON.stringify(snapshot())); delete cur._archive;
+      delete arch[toYear]; arch[cy] = cur;
+      const target = typeof raw === 'string' ? JSON.parse(raw) : JSON.parse(JSON.stringify(raw));
+      target._archive = arch; normalize(target);
+      if (!DEMO) { S.savedAt = Date.now(); saveDevice(); }
+    }
+    S.step = 1; render(); window.scrollTo(0, 0);
+    toast(`${S.info.year}학년도가 현재 학년도가 되었습니다. ${cy}학년도 자료는 보관했습니다.`);
+  } catch (e) { toast(dbErrText(e)); render(); }
 }
 
 /* ---------- 첫 화면 ---------- */
@@ -860,7 +939,7 @@ function render() {
     const n = i + 1, done = stepDone(n) && S.step !== n;
     return `<button class="step ${S.step === n ? 'on' : ''} ${done ? 'done' : ''}" data-step="${n}"><span class="n">${done ? '✓' : n}</span><span class="t">${m[0]}<small>${m[1]}</small></span></button>`;
   }).join('');
-  $('#main').innerHTML = (DEMO ? `<div class="alert info ro-banner"><div><b>체험 모드</b> · 예시 학교 자료입니다. 마음대로 바꿔 봐도 되며, 바꾼 내용은 어디에도 저장되지 않습니다.</div><span class="sp"></span><button class="btn sm" data-act="toGate">체험 끝내기</button></div>` : '') + (VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>${esc(VIEW_YEAR)}학년도 (지난 학년도) · 조회 전용</b> · 보관된 자료라 고칠 수 없습니다. 통계 확인과 엑셀 저장은 할 수 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="backCurrentYear">현재 학년도(${esc(curYear())})로 돌아가기</button></div>` : '') + (ADMIN_VIEW ? `<div class="alert warn ro-banner"><div><b>최고관리자 보기 모드</b> · ${esc(S.info.school || CUR)} (${esc(CUR)})의 입력 내용을 읽기 전용으로 보고 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="backAdmin">← 학교 목록</button></div>` : '') + [null, renderStep1, renderStep2, renderStep3, renderStep4, renderChanges, renderStep5][S.step]();
+  $('#main').innerHTML = (DEMO ? `<div class="alert info ro-banner"><div><b>체험 모드</b> · 예시 학교 자료입니다. 마음대로 바꿔 봐도 되며, 바꾼 내용은 어디에도 저장되지 않습니다.</div><span class="sp"></span><button class="btn sm" data-act="toGate">체험 끝내기</button></div>` : '') + (VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>${esc(VIEW_YEAR)}학년도 (${Number(VIEW_YEAR) > Number(curYear()) ? '보관된 다음' : '지난'} 학년도) · 조회 전용</b> · 보관된 자료라 고칠 수 없습니다. 통계 확인과 엑셀 저장은 할 수 있습니다.</div><span class="sp"></span>${!ADMIN_VIEW ? `<button class="btn sm" data-act="makeCurrentYear">이 학년도를 현재 학년도로 바꾸기</button>` : ''}<button class="btn sm" data-act="backCurrentYear">현재 학년도(${esc(curYear())})로 돌아가기</button></div>` : '') + (ADMIN_VIEW ? `<div class="alert warn ro-banner"><div><b>최고관리자 보기 모드</b> · ${esc(S.info.school || CUR)} (${esc(CUR)})의 입력 내용을 읽기 전용으로 보고 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="backAdmin">← 학교 목록</button></div>` : '') + [null, renderStep1, renderStep2, renderStep3, renderStep4, renderChanges, renderStep5][S.step]();
   updateSaveUI();
 }
 const navBar = (nextLabel = '다음 단계') => `<div class="nav no-print">${S.step > 1 ? `<button class="btn" data-go="${S.step - 1}">← 이전</button>` : '<span></span>'}${S.step < LAST_STEP ? `<button class="btn pri" data-go="${S.step + 1}">${nextLabel} →</button>` : ''}</div>`;
@@ -876,7 +955,7 @@ function renderStep1() {
       <div class="field"><label>학년도</label><input class="in num" type="number" inputmode="numeric" min="${YEAR_MIN}" max="${YEAR_MAX}" step="1" data-b="info.year" value="${esc(i.year)}" placeholder="예: 2026"><div class="help" id="yearHelp">${validYear(i.year) ? `학사일정 기본 기간: ${i.year}.3.1. ~ ${Number(i.year) + 1}.2.${Number(yearEnd(i.year).slice(8))}.` : `${YEAR_MIN}~${YEAR_MAX}년 사이로 입력하세요.`}</div></div>
       <div class="field"><label>담당자 <span class="opt">(선택)</span></label><input class="in" data-b="info.manager" value="${esc(i.manager)}" placeholder="예: 늘봄지원실"></div>
     </div>
-    ${!RO ? `<div class="sec rollover-box"><div class="sec-h" style="margin:0"><div><h3 style="margin:0">학년도 전환</h3><div class="help" style="margin:2px 0 0">학년말에 누르세요. 분류·프로그램·강사는 그대로 복사되고, 학사일정은 새 학년도에 맞게 다시 준비합니다. ${esc(i.year)}학년도 자료는 조회 전용으로 보관됩니다.${YEARS.length ? ` 보관된 학년도: ${YEARS.map(esc).join(', ')}` : ''}</div></div><span class="sp"></span><button class="btn pri" data-act="rollover" ${i.year ? '' : 'disabled'}>${i.year ? Number(i.year) + 1 + '학년도로 전환' : '학년도 입력 필요'}</button></div></div>` : ''}
+    ${!RO ? `<div class="sec rollover-box"><div class="sec-h" style="margin:0"><div><h3 style="margin:0">학년도 전환</h3><div class="help" style="margin:2px 0 0">학년말에 누르세요. 분류·프로그램·강사는 그대로 복사되고, 학사일정은 새 학년도에 맞게 다시 준비합니다. ${esc(i.year)}학년도 자료는 조회 전용으로 보관되며, 잘못 전환했으면 ‘◀ 되돌리기’로 다시 현재 학년도로 만들 수 있습니다.${YEARS.length ? ` 보관된 학년도: ${YEARS.map(esc).join(', ')}` : ''}</div></div><span class="sp"></span>${i.year && allYears().includes(String(Number(i.year) - 1)) ? `<button class="btn" data-act="revertYear" title="보관된 ${Number(i.year) - 1}학년도를 다시 현재 학년도로">◀ ${Number(i.year) - 1}학년도로 되돌리기</button>` : ''}<button class="btn pri" data-act="rollover" ${i.year ? '' : 'disabled'}>${i.year ? Number(i.year) + 1 + '학년도로 ' + (allYears().includes(String(Number(i.year) + 1)) ? '다시 ' : '') + '전환' : '학년도 입력 필요'}</button></div></div>` : ''}
     <div class="sec"><div class="field"><label>학기</label>
       <div class="seg" data-seg="info.semester">${['1학기', '2학기', '연간'].map((x) => `<button class="${i.semester === x ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>
       <div class="help">학기별 집계는 2단계의 ‘2학기 시작일’을 기준으로 나뉩니다.</div></div></div>
@@ -2028,7 +2107,7 @@ function rerenderKeepFocus() {
 }
 function rerenderSoft() { const sy = window.scrollY; render(); window.scrollTo(0, sy); }
 
-const RO_ACTS = new Set(['statPreview', 'printSheet', 'printSheetT', 'saveNow', 'asOfToday', 'changelog', 'backCurrentYear', 'shareList', 'adminLogin', 'adminLogout', 'copyTable', 'copyDates', 'exportXlsx', 'backup', 'semAll', 'groupAll', 'backAdmin', 'logout', 'toGate', 'openAdmin']);
+const RO_ACTS = new Set(['makeCurrentYear', 'statPreview', 'printSheet', 'printSheetT', 'saveNow', 'asOfToday', 'changelog', 'backCurrentYear', 'shareList', 'adminLogin', 'adminLogout', 'copyTable', 'copyDates', 'exportXlsx', 'backup', 'semAll', 'groupAll', 'backAdmin', 'logout', 'toGate', 'openAdmin']);
 function onClick(e) {
   if (dragJustEnded) return;
   if (e.target.closest('#saveChip') && MODE === 'app' && CUR && !RO) { ACTIONS.saveNow(); return; }
@@ -2206,6 +2285,8 @@ const ACTIONS = {
   openAdmin() { if (!IS_OWNER) return; MODE = 'admin'; CUR = null; RO = false; render(); loadAdminList(); window.scrollTo(0, 0); },
   adminRefresh() { loadAdminList(); },
   backAdmin() { CUR = null; RO = false; ADMIN_VIEW = false; VIEW_YEAR = null; S_CURRENT = null; S = blankState(); ACTIONS.openAdmin(); },
+  makeCurrentYear() { if (VIEW_YEAR) switchCurrentModal(VIEW_YEAR); },
+  revertYear() { switchCurrentModal(String(Number(S.info.year) - 1)); },
   backCurrentYear() { switchYear(String(curYear())); },
   rollover() { rolloverModal(); },
   toGate() { if (SHARE_HASH_RE.test(location.hash)) { try { history.replaceState(null, '', location.pathname); } catch (e) { location.hash = ''; } } TEACHER = null; DEMO = false; ADMIN_VIEW = false; VIEW_YEAR = null; S_CURRENT = null; YEARS = []; MODE = 'gate'; CUR = null; RO = false; OFFLINE = false; S = blankState(); render(); },

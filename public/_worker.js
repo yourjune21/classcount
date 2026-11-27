@@ -9,7 +9,7 @@
  * /api/* 요청만 처리하고, 나머지는 정적 파일(index.html)을 그대로 돌려줍니다.
  */
 
-const SERVER_VERSION = '1.15.1';         // 화면(index.html)의 APP_VERSION과 맞춰 올림
+const SERVER_VERSION = '1.16.0';         // 화면(index.html)의 APP_VERSION과 맞춰 올림
 const SCHOOL_PREFIX = 'school:';
 const SHARE_PREFIX = 'share:';
 const SHARE_RE = /^[A-Za-z0-9]{6}$/;
@@ -273,6 +273,34 @@ async function handleApi(request, env, url) {
     }
   }
   // ---- 학년도 전환: 현재 자료를 보관하고 새 학년도 자료로 교체 ----
+  // ---- 현재 학년도 바꾸기: 보관된 학년도를 현재로, 지금 학년도는 보관으로 (전환 되돌리기 등) ----
+  if (path === '/school/switch-year' && m === 'POST') {
+    const s = await schoolAuth(request, env);
+    if (!s) return err(401, '다시 로그인하세요.');
+    const b = await readBody(request);
+    const to = String(b.toYear || '').replace(/[^0-9]/g, '');
+    if (!to || !(s.archiveYears || []).includes(to)) return err(404, '보관된 학년도를 찾을 수 없습니다.');
+    if (b.baseUpdatedAt != null && s.updatedAt && Number(b.baseUpdatedAt) !== s.updatedAt) return json({ error: '다른 기기에서 먼저 수정한 내용이 있습니다. 새로고침한 뒤 다시 시도하세요.', conflict: true, updatedAt: s.updatedAt }, 409);
+    const target = await env.SCHOOLS.get(archiveKey(s.code, to));
+    if (target == null) return err(404, '보관된 학년도를 찾을 수 없습니다.');
+    let cur = ''; try { cur = String((JSON.parse(s.json || '{}').info || {}).year || ''); } catch (e) {}
+    cur = cur.replace(/[^0-9]/g, '');
+    if (!cur || cur === to) return err(400, '지금 학년도를 확인할 수 없습니다. 1단계에서 학년도를 입력하세요.');
+    const years = (s.archiveYears || []).filter((y) => y !== to);
+    if (years.includes(cur)) return err(409, cur + '학년도 자료가 이미 보관되어 있어 바꿀 수 없습니다.');
+    await env.SCHOOLS.put(archiveKey(s.code, cur), s.json || '{}');
+    let st = {}; try { st = JSON.parse(target); } catch (e) {}
+    s.json = target; s.year = (st.info || {}).year || to;
+    s.groupCount = (st.groups || []).length; s.deptCount = (st.depts || []).length;
+    s.teacherCount = new Set((st.depts || []).map((d) => d.teacher).filter(Boolean)).size;
+    s.archiveYears = [...years, cur].sort();
+    s.updatedAt = Date.now();
+    await syncShares(env, s);
+    await putSchool(env, s);
+    await env.SCHOOLS.delete(archiveKey(s.code, to));
+    return json({ ok: true, years: s.archiveYears, updatedAt: s.updatedAt, json: target });
+  }
+
   if (path === '/school/rollover' && m === 'POST') {
     const s = await schoolAuth(request, env);
     if (!s) return err(401, '다시 로그인하세요.');
