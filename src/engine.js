@@ -114,15 +114,20 @@ function buildCalendar(state) {
     for (let n = ca; n <= cb; n++) if (!closures.has(n)) closures.set(n, c);
   });
   const sem2 = d2n(cal.sem2Start);
+  const qv = qs.filter((x) => !isNaN(x.a) && !isNaN(x.b) && x.a <= x.b).sort((x, y) => x.a - y.a);
   const days = [];
   for (let n = a; n <= b; n++) {
     const q = qs.find((x) => n >= x.a && n <= x.b);
+    // 분기 밖의 날을 집계할 분기(분류별 운영 기간이 분기와 다를 때): 그날이 든 분기 → 바로 앞 분기 → 첫 분기
+    let qb = q ? q.i : -1;
+    if (qb < 0 && qv.length) { const prev = qv.filter((x) => x.a <= n).pop(); qb = (prev || qv[0]).i; }
     const v = vacs.find((x) => n >= x.a && n <= x.b);
     const iso = n2d(n);
     days.push({
       n, iso, dow: dowOf(n),
       ym: iso.slice(0, 7),
       q: q ? q.i : -1,
+      qb,
       vac: v || null,
       closure: closures.get(n) || null,
       sem: isNaN(sem2) ? 1 : (n < sem2 ? 1 : 2),
@@ -147,6 +152,19 @@ function commonOpen(state, day) {
   return baseOpen(day, 'inherit') && !(day.wk >= 5 && !week5On(state, null));
 }
 
+/* 분류(카테고리)별 운영 기간: 시작·종료일을 따로 정했으면 {a, b}, 아니면 null(방과후 분기 기간을 따름)
+   한쪽만 정했으면 다른 쪽은 분기 전체의 처음·끝 */
+function groupPeriod(state, gid) {
+  const g = (state.groups || []).find((x) => x.id === gid);
+  if (!g) return null;
+  const ga = d2n(g.start), gb = d2n(g.end);
+  if (isNaN(ga) && isNaN(gb)) return null;
+  const qa = state.quarters.map((q) => d2n(q.start)).filter((n) => !isNaN(n)), qbb = state.quarters.map((q) => d2n(q.end)).filter((n) => !isNaN(n));
+  const a = !isNaN(ga) ? ga : qa.length ? Math.min(...qa) : d2n(state.cal.start);
+  const b = !isNaN(gb) ? gb : qbb.length ? Math.max(...qbb) : d2n(state.cal.end);
+  return { a, b };
+}
+
 /* 부서별 수업일 계산
    opts.skipped: 5주차라서 빠진 날, opts.filled: 5주차 보충으로 넣은 날을 담음
    5주차 미운영이어도 cal.week5Fill이 켜져 있으면, 그 달 1~4주차 수업일 중 공휴일·학교 휴업일로 빠진 횟수만큼
@@ -160,17 +178,22 @@ function deptSessions(state, days, dept, opts) {
   (dept.makeups || []).forEach((c) => c && c.d && extra.add(c.d));
   const da = d2n(dept.start), db = d2n(dept.end);
   const fill = !w5 && !!state.cal.week5Fill;
+  // 분류에 운영 기간을 따로 정했으면 분기 대신 그 기간으로 계산(분기 밖의 날은 가까운 분기로 집계)
+  const gp = groupPeriod(state, dept.group);
+  const inP = (day) => (gp ? day.n >= gp.a && day.n <= gp.b && day.qb >= 0 : day.q >= 0);
+  const open = (day) => inP(day) && baseOpen({ ...day, q: 0 }, dept.vacRun);
+  const put = (day) => (gp && day.q !== day.qb ? { ...day, q: day.qb } : day);
   const out = [], cand = {}, missed = {};
   for (const day of days) {
-    if (extra.has(day.iso) && day.q >= 0) { out.push(day); continue; }
+    if (extra.has(day.iso) && inP(day)) { out.push(put(day)); continue; }
     if (!dept.days.includes(day.dow)) continue;
     if (!isNaN(da) && day.n < da) continue;
     if (!isNaN(db) && day.n > db) continue;
-    if (fill && day.wk <= 4 && day.closure && day.q >= 0 && baseOpen({ ...day, closure: null }, dept.vacRun)) missed[day.ym] = (missed[day.ym] || 0) + 1;
+    if (fill && day.wk <= 4 && day.closure && open({ ...day, closure: null })) missed[day.ym] = (missed[day.ym] || 0) + 1;
     if (ex.has(day.iso)) continue;
-    if (!baseOpen(day, dept.vacRun)) continue;
-    if (!w5 && day.wk >= 5) { (cand[day.ym] = cand[day.ym] || []).push(day); continue; }
-    out.push(day);
+    if (!open(day)) continue;
+    if (!w5 && day.wk >= 5) { (cand[day.ym] = cand[day.ym] || []).push(put(day)); continue; }
+    out.push(put(day));
   }
   const used = new Set();
   if (fill) Object.keys(missed).forEach((ym) => (cand[ym] || []).slice(0, missed[ym]).forEach((d) => { used.add(d.n); out.push(d); if (opts && opts.filled) opts.filled.push(d); }));
@@ -241,4 +264,4 @@ function computeStats(state, scope) {
   return { days, scopedDays: allDays, months, weekday, wdClosed, depts, teachers: [...tmap.values()] };
 }
 
-if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, groupWeek5, commonOpen, d2n, n2d, dowOf, parseDateList, holidaysInRange, setHolidayOverrides, builtinHolidays, buildCalendar, deptSessions, computeStats, baseOpen, KR_HOLIDAYS, DOW };
+if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, groupWeek5, groupPeriod, commonOpen, d2n, n2d, dowOf, parseDateList, holidaysInRange, setHolidayOverrides, builtinHolidays, buildCalendar, deptSessions, computeStats, baseOpen, KR_HOLIDAYS, DOW };

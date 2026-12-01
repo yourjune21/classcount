@@ -593,3 +593,16 @@ body.pv-print .pv-content .month,body.pv-print .pv-content .qcard,body.pv-print 
 .lk-url{display:flex;gap:6px}
 .lk-url .in{flex:1;min-width:0;font-size:12.5px;background:#f7f7f4}
 .lk-act{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
+/* 분류별 운영 기간 */
+.gp-box{margin-bottom:6px}
+.gp-box tr.gp-own td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.sub-sec-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:22px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
+.sub-sec-h h3{margin:0;font-size:16px}
+@media (max-width:640px){
+  table.m-gp td:nth-child(1){grid-column:1/6} table.m-gp td:nth-child(5){grid-column:6/7;grid-row:1;justify-self:end}
+  table.m-gp td:nth-child(2){grid-column:1/4} table.m-gp td:nth-child(3){grid-column:4/7}
+  table.m-gp td:nth-child(4){grid-column:1/7}
+  table.m-gp td:nth-child(1)::before,table.m-gp td:nth-child(4)::before{display:none !important}
+  .gp-box tr.gp-own{border-left:4px solid var(--acc)}
+  .gp-box tr.gp-own td:first-child{box-shadow:none}
+}

@@ -147,3 +147,24 @@ test('5주차 보충: 휴업일로 빠진 달만, 빠진 횟수만큼 같은 달
   const all = yeon(E.computeStats(sample2026({ cal: { week5: true, week5Fill: true } }), '연간'));
   assert.equal(all.filled5.length, 0);
 });
+
+test('분류별 운영 기간: 분기 밖 날도 계산하고 가까운 분기로 집계한다', () => {
+  const mk = () => { const st = sample2026({}); st.groups = [{ id: 'a', name: '늘봄' }, { id: 'b', name: '방과후' }]; st.depts.forEach((d, i) => { d.group = i < 5 ? 'a' : 'b'; }); return st; };
+  const sumG = (stats, g) => stats.depts.filter((r) => r.dept.group === g).reduce((a, r) => a + r.count, 0);
+  const st0 = mk(), base = E.computeStats(st0, '연간');
+  // 4분기는 2/19에 끝남 → 늘봄 분류만 학년도 끝(2/28)까지 운영
+  const st1 = mk(); st1.groups[0].end = '2027-02-28';
+  const s1 = E.computeStats(st1, '연간');
+  const rowsA = s1.depts.filter((r) => r.dept.group === 'a');
+  const after = rowsA.flatMap((r) => r.dates).filter((d) => d > '2027-02-19');
+  assert.ok(after.length > 0, '분기 뒤(2/22~2/26) 수업일이 들어감');
+  assert.ok(after.every((d) => d <= '2027-02-28'));
+  assert.equal(sumG(s1, 'a'), sumG(base, 'a') + after.length, '늘어난 만큼만 증가');
+  for (const r of rowsA) assert.equal(r.byQ.reduce((x, y) => x + y, 0), r.count, '분기 합계 = 전체(분기 뒤 날은 4분기로 집계)');
+  assert.equal(sumG(s1, 'b'), sumG(base, 'b'), '다른 분류는 그대로');
+  // 시작일만 늦추면 그 전 수업은 빠지고, 끝은 분기 전체의 끝(2/19)
+  const st2 = mk(); st2.groups[0].start = '2026-04-01';
+  const r2 = E.computeStats(st2, '연간').depts.filter((r) => r.dept.group === 'a');
+  assert.ok(r2.every((r) => r.dates.every((d) => d >= '2026-04-01' && d <= '2027-02-19')));
+  assert.equal(E.groupPeriod(mk(), 'a'), null, '비우면 분기 따름');
+});

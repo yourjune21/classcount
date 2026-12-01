@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.17.0';
-const APP_DATE = '2026-11-27';
+const APP_VERSION = '1.18.0';
+const APP_DATE = '2026-12-01';
 const CHANGELOG = [
+  ['1.18.0', '2026-12-01', '3단계 이름을 ‘프로그램 운영 기간’으로 바꾸고, 프로그램 분류별로 운영 시작일·종료일을 따로 정하는 기능 추가(방과후학교 분기와 다르게 끝나는 늘봄·돌봄 등). 정한 기간의 수업일은 분기 밖이어도 계산되고 분기별 통계에서는 가까운 분기로 집계. 방과후학교 분기는 3단계 아래 칸으로 옮김'],
   ['1.17.0', '2026-11-27', '바로 접속 링크(공유): 비밀번호를 입력하지 않고 바로 들어오는 링크를 편집용·보기 전용으로 만들기(1단계 기본 정보·메뉴). 링크의 접속 키는 주소의 # 뒤에만 있어 서버 기록에 남지 않으며, 끄기·새로 만들기로 언제든 막을 수 있고 비밀번호를 바꾸면 모두 꺼짐'],
   ['1.16.2', '2026-11-27', '2단계 학사일정: 방학 일정을 1·2학기 칸 안이 아니라 학기 칸 아래 별도 ‘방학’ 칸으로 모음'],
   ['1.16.1', '2026-11-27', '날짜 입력칸의 달력이 학사일정 기간(예: 2027학년도는 2027.3.)부터 열리도록 수정. 방학 시작일을 넣고 바로 종료일 칸을 누르면 입력칸(날짜 선택 창)이 사라지던 오류 수정'],
@@ -39,7 +40,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const uid = () => Math.random().toString(36).slice(2, 9);
 const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
 const CLOSURE_TYPES = ['공휴일', '재량휴업일', '방과후 미운영', '학교행사', '기타'];
-const STEP_META = [['기본 정보', '학교·학년도·학기'], ['학사일정', '학기별 방학·휴업일'], ['방과후 분기', '분기별 운영기간'], ['부서·강사', '분류·프로그램·요일'], ['휴강·보강', '프로그램별 휴강·보강일'], ['통계', '시수·수업료 집계']];
+const STEP_META = [['기본 정보', '학교·학년도·학기'], ['학사일정', '학기별 방학·휴업일'], ['운영 기간', '분류별 기간·방과후 분기'], ['부서·강사', '분류·프로그램·요일'], ['휴강·보강', '프로그램별 휴강·보강일'], ['통계', '시수·수업료 집계']];
 const LAST_STEP = STEP_META.length;
 
 /* 학년도 기본 기간: 해당 연도 3월 1일 ~ 다음 연도 2월 마지막 날 */
@@ -84,7 +85,7 @@ function normalize(s) {
   s.cal.closures = (s.cal.closures || []).map((c) => ({ id: c.id || uid(), sem: c.sem || 1, start: c.start || '', end: c.end || '', name: c.name || '', type: c.type || '기타' }));
   s.quarters = (s.quarters || []).map((q) => ({ id: q.id || uid(), name: q.name || '', start: q.start || '', end: q.end || '' }));
   if (!Array.isArray(s.groups) || !s.groups.length) s.groups = [{ id: uid(), name: '방과후학교', collapsed: false }];
-  s.groups = s.groups.map((g) => ({ id: g.id || uid(), name: g.name || '', collapsed: !!g.collapsed, week5: g.week5 === 'yes' || g.week5 === 'no' ? g.week5 : 'inherit' }));
+  s.groups = s.groups.map((g) => ({ id: g.id || uid(), name: g.name || '', collapsed: !!g.collapsed, week5: g.week5 === 'yes' || g.week5 === 'no' ? g.week5 : 'inherit', start: g.start || '', end: g.end || '' }));
   const gids = new Set(s.groups.map((g) => g.id));
   s.depts = (s.depts || []).map((d) => ({
     ...newDept(gids.has(d.group) ? d.group : s.groups[s.groups.length - 1].id),
@@ -642,6 +643,7 @@ function buildNextYear(prev, opt) {
   }
   nx.depts = prev.depts.map((d) => ({ ...d, start: '', end: '', except: '', extra: '', cancels: [], makeups: [], open: false, share: opt.share ? d.share : newShare() }));
   nx.cal.sem1End = ''; nx.cal.holIgnore = [];
+  nx.groups = (nx.groups || []).map((g) => ({ ...g, start: g.start ? shiftYear(g.start) : '', end: g.end ? shiftYear(g.end) : '' }));
   nx.step = 2; nx.savedAt = Date.now(); nx.exportedAt = 0;
   nx.ui = Object.assign({}, prev.ui, { tab: 'progress', asOf: '', scope: '', sort: {}, statFold: {} });
   return nx;
@@ -1148,6 +1150,28 @@ function renderStep2() {
 }
 
 /* ---------- STEP 3 ---------- */
+// 3단계: 분류(카테고리)별 운영 기간 — 비우면 방과후 분기 기간을 따름
+function groupPeriodBox(days) {
+  const qa = S.quarters.map((q) => q.start).filter((x) => !isNaN(d2n(x))).sort(), qb = S.quarters.map((q) => q.end).filter((x) => !isNaN(d2n(x))).sort();
+  const qRange = qa.length && qb.length ? `${fmtDate(qa[0], false)} ~ ${fmtDate(qb[qb.length - 1], false)}` : '분기 미입력';
+  const rows = S.groups.map((g, gi) => {
+    const own = !!(g.start || g.end), gp = groupPeriod(S, g.id);
+    const n = S.depts.filter((d) => d.group === g.id).length;
+    const bad = gp && gp.b < gp.a;
+    const outQ = gp && !bad ? days.filter((d) => d.n >= gp.a && d.n <= gp.b && d.q < 0 && d.dow > 0 && d.dow < 6 && !d.closure && (!d.vac || d.vac.run)).length : 0;
+    return `<tr class="${own ? 'gp-own' : ''}">
+      <td><b>${esc(g.name || '(이름 없는 분류)')}</b> <span class="muted">프로그램 ${n}개</span></td>
+      <td><input class="in sm" type="date" data-b="groups.${gi}.start" value="${esc(g.start)}"></td>
+      <td><input class="in sm" type="date" data-b="groups.${gi}.end" value="${esc(g.end)}"></td>
+      <td>${bad ? '<span class="tag warn">종료일이 시작일보다 앞섭니다</span>' : own ? `<span class="tag acc">따로 지정</span> <span class="muted">${fmtDate(n2d(gp.a), false)} ~ ${fmtDate(n2d(gp.b), false)}${outQ ? ` · 분기 밖 운영일 ${outQ}일 포함` : ''}</span>` : `<span class="muted">분기 기간 따름 (${qRange})</span>`}</td>
+      <td class="r">${own ? `<button class="btn sm ghost" data-gpclear="${gi}" title="분기 기간 따르기로 되돌리기">비우기</button>` : ''}</td></tr>`;
+  }).join('');
+  return `<div class="sec gp-box"><div class="sec-h" style="margin:0 0 6px"><div><h3 style="margin:0">분류별 운영 기간</h3>
+      <div class="help" style="margin:2px 0 0">늘봄·돌봄 프로그램처럼 방과후학교 분기와 다르게 시작·종료하는 분류는 기간을 따로 정하세요. 정한 기간 안의 수업일은 분기 기간 밖이어도 계산되며, 분기별 통계에서는 그날이 든 분기(분기 사이·뒤의 날은 바로 앞 분기)로 집계됩니다. 한쪽만 정하면 다른 쪽은 분기 전체의 처음·끝을 씁니다. 프로그램 하나만 다르게 하려면 4단계 ▸ 상세의 운영 시작·종료일을 쓰세요.</div></div></div>
+    <div class="tbl-wrap"><table class="t edit m-gp"><thead><tr><th style="width:28%">분류</th><th>시작일</th><th>종료일</th><th>적용 기간</th><th style="width:70px"></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5" class="empty">4단계에서 분류를 먼저 만드세요.</td></tr>'}</tbody></table></div></div>`;
+}
+
 function renderStep3() {
   const days = buildCalendar(S);
   const ya = d2n(S.cal.start), yb = d2n(S.cal.end), warns = [];
@@ -1159,8 +1183,10 @@ function renderStep3() {
     qs.forEach((y, j) => { if (j > i && !isNaN(x.a) && !isNaN(y.a) && x.a <= y.b && y.a <= x.b) warns.push(`${nm}과 ${y.q.name}의 기간이 겹칩니다. 겹친 날은 앞 분기로 계산됩니다.`); });
   });
   return `<div class="card">
-    <h2>3. 방과후학교 분기</h2>
-    <p class="lead">분기별 운영 시작일과 종료일을 입력하세요. 분기 기간 밖의 날(신청 기간, 학년말 정비 기간 등)은 계산에서 빠집니다.</p>
+    <h2>3. 프로그램 운영 기간</h2>
+    <p class="lead">프로그램 분류마다 운영 기간을 정하고, 아래에서 방과후학교 분기를 입력하세요. 분류의 운영 기간을 비워 두면 방과후학교 분기 기간을 그대로 따릅니다.</p>
+    ${groupPeriodBox(days)}
+    <div class="sub-sec-h"><h3>방과후학교 분기</h3><span class="help" style="margin:0">분기별 운영 시작일과 종료일입니다. 분기 기간 밖의 날(신청 기간, 학년말 정비 기간 등)은 계산에서 빠집니다(운영 기간을 따로 정한 분류는 제외).</span></div>
     ${week5Box(days)}
     <div class="sec-h"><span class="sp"></span><button class="btn sm" data-act="autoQuarters" ${stepDone(2) ? '' : 'disabled'}>기본 4분기 자동 생성</button><button class="btn sm" data-act="addQuarter">+ 분기 추가</button></div>
     <div class="tbl-wrap"><table class="t edit m-q"><thead><tr><th style="width:18%">분기명</th><th>시작일</th><th>종료일</th><th class="r">월</th><th class="r">화</th><th class="r">수</th><th class="r">목</th><th class="r">금</th><th class="r">운영 가능일</th><th></th></tr></thead><tbody>
@@ -1281,6 +1307,7 @@ function renderStep4() {
         <button class="btn sm icon ghost" data-gfold="${g.id}" title="${g.collapsed ? '펼치기' : '접기'}">${g.collapsed ? '▸' : '▾'}</button>
         <input class="in sm" data-b="groups.${gi}.name" value="${esc(g.name)}" placeholder="분류명 (예: 방과후학교)">
         <span class="meta">프로그램 ${dsAll.length}개${UI_DFIND ? ` 중 ${ds.length}개 찾음` : ''} · 강사 ${tcount}명${st ? ` · 연간 ${fmt(total)}회` : ''}</span>
+        ${g.start || g.end ? (() => { const gp = groupPeriod(S, g.id); return gp ? `<span class="tag acc" title="3단계에서 바꿀 수 있습니다">운영 ${fmtDate(n2d(gp.a), false)}~${fmtDate(n2d(gp.b), false)}</span>` : ''; })() : ''}
         ${(g.week5 || 'inherit') !== 'inherit' ? `<span class="tag ${g.week5 === 'yes' ? 'acc' : 'warn'}" title="3단계에서 바꿀 수 있습니다">5주차 ${g.week5 === 'yes' ? '운영' : '제외'}</span>` : ''}
         <span class="sp"></span>
         <button class="btn sm" data-act="addDept" data-g="${g.id}">+ 프로그램</button>
@@ -2289,6 +2316,7 @@ function onClick(e) {
     d.days = d.days.includes(wn) ? d.days.filter((x) => x !== wn) : [...d.days, wn].sort(); save(); rerenderSoft(); return;
   }
   if (ds.open) { const d = S.depts.find((x) => x.id === ds.open); d.open = !d.open; rerenderSoft(); return; }
+  if (ds.gpclear != null && ds.gpclear !== '') { if (RO) return; const g = S.groups[+ds.gpclear]; if (g) { g.start = ''; g.end = ''; save(); rerenderSoft(); } return; }
   if (ds.dshift) {
     const [id, dir] = ds.dshift.split(':'); const d = S.depts.find((x) => x.id === id); if (!d) return;
     const same = S.depts.filter((x) => x.group === d.group), k = same.indexOf(d), other = same[k + Number(dir)];
