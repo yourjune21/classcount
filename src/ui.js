@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.18.1';
 const APP_DATE = '2026-12-01';
 const CHANGELOG = [
+  ['1.18.1', '2026-12-01', '분류별 운영 기간에 ‘방학 중 운영’(학사일정 따름/운영/미운영) 추가. 적용 순서: 프로그램 설정 → 분류 설정 → 2단계 방학별 설정'],
   ['1.18.0', '2026-12-01', '3단계 이름을 ‘프로그램 운영 기간’으로 바꾸고, 프로그램 분류별로 운영 시작일·종료일을 따로 정하는 기능 추가(방과후학교 분기와 다르게 끝나는 늘봄·돌봄 등). 정한 기간의 수업일은 분기 밖이어도 계산되고 분기별 통계에서는 가까운 분기로 집계. 방과후학교 분기는 3단계 아래 칸으로 옮김'],
   ['1.17.0', '2026-11-27', '바로 접속 링크(공유): 비밀번호를 입력하지 않고 바로 들어오는 링크를 편집용·보기 전용으로 만들기(1단계 기본 정보·메뉴). 링크의 접속 키는 주소의 # 뒤에만 있어 서버 기록에 남지 않으며, 끄기·새로 만들기로 언제든 막을 수 있고 비밀번호를 바꾸면 모두 꺼짐'],
   ['1.16.2', '2026-11-27', '2단계 학사일정: 방학 일정을 1·2학기 칸 안이 아니라 학기 칸 아래 별도 ‘방학’ 칸으로 모음'],
@@ -85,7 +86,7 @@ function normalize(s) {
   s.cal.closures = (s.cal.closures || []).map((c) => ({ id: c.id || uid(), sem: c.sem || 1, start: c.start || '', end: c.end || '', name: c.name || '', type: c.type || '기타' }));
   s.quarters = (s.quarters || []).map((q) => ({ id: q.id || uid(), name: q.name || '', start: q.start || '', end: q.end || '' }));
   if (!Array.isArray(s.groups) || !s.groups.length) s.groups = [{ id: uid(), name: '방과후학교', collapsed: false }];
-  s.groups = s.groups.map((g) => ({ id: g.id || uid(), name: g.name || '', collapsed: !!g.collapsed, week5: g.week5 === 'yes' || g.week5 === 'no' ? g.week5 : 'inherit', start: g.start || '', end: g.end || '' }));
+  s.groups = s.groups.map((g) => ({ id: g.id || uid(), name: g.name || '', collapsed: !!g.collapsed, week5: g.week5 === 'yes' || g.week5 === 'no' ? g.week5 : 'inherit', start: g.start || '', end: g.end || '', vacRun: g.vacRun === 'yes' || g.vacRun === 'no' ? g.vacRun : 'inherit' }));
   const gids = new Set(s.groups.map((g) => g.id));
   s.depts = (s.depts || []).map((d) => ({
     ...newDept(gids.has(d.group) ? d.group : s.groups[s.groups.length - 1].id),
@@ -1158,18 +1159,23 @@ function groupPeriodBox(days) {
     const own = !!(g.start || g.end), gp = groupPeriod(S, g.id);
     const n = S.depts.filter((d) => d.group === g.id).length;
     const bad = gp && gp.b < gp.a;
-    const outQ = gp && !bad ? days.filter((d) => d.n >= gp.a && d.n <= gp.b && d.q < 0 && d.dow > 0 && d.dow < 6 && !d.closure && (!d.vac || d.vac.run)).length : 0;
+    const gv = g.vacRun || 'inherit';
+    const vacOk = (d) => !d.vac || (gv === 'yes' ? true : gv === 'no' ? false : d.vac.run);
+    const outQ = gp && !bad ? days.filter((d) => d.n >= gp.a && d.n <= gp.b && d.q < 0 && d.dow > 0 && d.dow < 6 && !d.closure && vacOk(d)).length : 0;
+    const vacRunAny = S.cal.vacations.some((v) => v.run), vacAll = S.cal.vacations.length && S.cal.vacations.every((v) => v.run);
+    const inhTxt = !S.cal.vacations.length ? '방학 없음' : vacAll ? '운영' : vacRunAny ? '방학별' : '미운영';
     return `<tr class="${own ? 'gp-own' : ''}">
       <td><b>${esc(g.name || '(이름 없는 분류)')}</b> <span class="muted">프로그램 ${n}개</span></td>
       <td><input class="in sm" type="date" data-b="groups.${gi}.start" value="${esc(g.start)}"></td>
       <td><input class="in sm" type="date" data-b="groups.${gi}.end" value="${esc(g.end)}"></td>
+      <td class="gp-vac"><div class="seg" data-seg="groups.${gi}.vacRun"><button class="${gv === 'inherit' ? 'on' : ''}" data-v="inherit" title="2단계 방학마다의 ‘방과후 운영’ 설정을 따릅니다">학사일정 (${inhTxt})</button><button class="${gv === 'yes' ? 'on' : ''}" data-v="yes">운영</button><button class="${gv === 'no' ? 'on' : ''}" data-v="no">미운영</button></div></td>
       <td>${bad ? '<span class="tag warn">종료일이 시작일보다 앞섭니다</span>' : own ? `<span class="tag acc">따로 지정</span> <span class="muted">${fmtDate(n2d(gp.a), false)} ~ ${fmtDate(n2d(gp.b), false)}${outQ ? ` · 분기 밖 운영일 ${outQ}일 포함` : ''}</span>` : `<span class="muted">분기 기간 따름 (${qRange})</span>`}</td>
       <td class="r">${own ? `<button class="btn sm ghost" data-gpclear="${gi}" title="분기 기간 따르기로 되돌리기">비우기</button>` : ''}</td></tr>`;
   }).join('');
   return `<div class="sec gp-box"><div class="sec-h" style="margin:0 0 6px"><div><h3 style="margin:0">분류별 운영 기간</h3>
-      <div class="help" style="margin:2px 0 0">늘봄·돌봄 프로그램처럼 방과후학교 분기와 다르게 시작·종료하는 분류는 기간을 따로 정하세요. 정한 기간 안의 수업일은 분기 기간 밖이어도 계산되며, 분기별 통계에서는 그날이 든 분기(분기 사이·뒤의 날은 바로 앞 분기)로 집계됩니다. 한쪽만 정하면 다른 쪽은 분기 전체의 처음·끝을 씁니다. 프로그램 하나만 다르게 하려면 4단계 ▸ 상세의 운영 시작·종료일을 쓰세요.</div></div></div>
-    <div class="tbl-wrap"><table class="t edit m-gp"><thead><tr><th style="width:28%">분류</th><th>시작일</th><th>종료일</th><th>적용 기간</th><th style="width:70px"></th></tr></thead>
-    <tbody>${rows || '<tr><td colspan="5" class="empty">4단계에서 분류를 먼저 만드세요.</td></tr>'}</tbody></table></div></div>`;
+      <div class="help" style="margin:2px 0 0">늘봄·돌봄 프로그램처럼 방과후학교 분기와 다르게 시작·종료하는 분류는 기간을 따로 정하세요. 정한 기간 안의 수업일은 분기 기간 밖이어도 계산되며, 분기별 통계에서는 그날이 든 분기(분기 사이·뒤의 날은 바로 앞 분기)로 집계됩니다. 한쪽만 정하면 다른 쪽은 분기 전체의 처음·끝을 씁니다. <b>방학 중 운영</b>은 이 분류의 프로그램이 방학에도 수업하는지 정합니다(‘학사일정’은 2단계 방학마다의 ‘방과후 운영’ 설정을 따름). 프로그램 하나만 다르게 하려면 4단계 ▸ 상세에서 바꾸세요.</div></div></div>
+    <div class="tbl-wrap"><table class="t edit m-gp"><thead><tr><th style="width:22%">분류</th><th style="width:150px">시작일</th><th style="width:150px">종료일</th><th>방학 중 운영</th><th>적용 기간</th><th style="width:64px"></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="empty">4단계에서 분류를 먼저 만드세요.</td></tr>'}</tbody></table></div></div>`;
 }
 
 function renderStep3() {
@@ -1284,7 +1290,7 @@ function deptRow(d, r) {
   </tr>${d.open ? `<tr class="dept-detail" data-detail="${d.id}"><td></td><td colspan="7"><div class="grid g4">
     <div class="field"><label>운영 시작일 <span class="opt">(분기보다 늦게 시작)</span></label><input class="in sm" type="date" data-b="depts.${idx}.start" value="${esc(d.start)}"></div>
     <div class="field"><label>운영 종료일 <span class="opt">(조기 종료)</span></label><input class="in sm" type="date" data-b="depts.${idx}.end" value="${esc(d.end)}"></div>
-    <div class="field"><label>방학 중 운영</label><select class="in sm" data-b="depts.${idx}.vacRun"><option value="inherit" ${d.vacRun === 'inherit' ? 'selected' : ''}>학사일정 설정 따름</option><option value="yes" ${d.vacRun === 'yes' ? 'selected' : ''}>방학에도 운영</option><option value="no" ${d.vacRun === 'no' ? 'selected' : ''}>방학 중 미운영</option></select></div>
+    <div class="field"><label>방학 중 운영</label><select class="in sm" data-b="depts.${idx}.vacRun"><option value="inherit" ${d.vacRun === 'inherit' ? 'selected' : ''}>${groupVacRun(S, d.group) !== 'inherit' ? `분류 설정 따름 (${groupVacRun(S, d.group) === 'yes' ? '운영' : '미운영'})` : '학사일정 설정 따름'}</option><option value="yes" ${d.vacRun === 'yes' ? 'selected' : ''}>방학에도 운영</option><option value="no" ${d.vacRun === 'no' ? 'selected' : ''}>방학 중 미운영</option></select></div>
     <div class="field"><label>5주차 수업</label><select class="in sm" data-b="depts.${idx}.week5"><option value="inherit" ${d.week5 === 'inherit' ? 'selected' : ''}>${groupWeek5(S, d.group) !== 'inherit' ? '분류 설정' : '전체 설정'} 따름 (${week5On(S, { ...d, week5: 'inherit' }) ? '운영' : '미운영'})</option><option value="yes" ${d.week5 === 'yes' ? 'selected' : ''}>5주차에도 운영</option><option value="no" ${d.week5 === 'no' ? 'selected' : ''}>5주차 미운영</option></select></div>
     </div><div class="grid g3" style="margin-top:10px">
     <div class="field"><label>메모 <span class="opt">(선택)</span></label><input class="in sm" data-b="depts.${idx}.memo" value="${esc(d.memo)}" placeholder="예: 1~2학년"></div>
@@ -1308,6 +1314,7 @@ function renderStep4() {
         <input class="in sm" data-b="groups.${gi}.name" value="${esc(g.name)}" placeholder="분류명 (예: 방과후학교)">
         <span class="meta">프로그램 ${dsAll.length}개${UI_DFIND ? ` 중 ${ds.length}개 찾음` : ''} · 강사 ${tcount}명${st ? ` · 연간 ${fmt(total)}회` : ''}</span>
         ${g.start || g.end ? (() => { const gp = groupPeriod(S, g.id); return gp ? `<span class="tag acc" title="3단계에서 바꿀 수 있습니다">운영 ${fmtDate(n2d(gp.a), false)}~${fmtDate(n2d(gp.b), false)}</span>` : ''; })() : ''}
+        ${(g.vacRun || 'inherit') !== 'inherit' ? `<span class="tag vac" title="3단계에서 바꿀 수 있습니다">방학 ${g.vacRun === 'yes' ? '운영' : '미운영'}</span>` : ''}
         ${(g.week5 || 'inherit') !== 'inherit' ? `<span class="tag ${g.week5 === 'yes' ? 'acc' : 'warn'}" title="3단계에서 바꿀 수 있습니다">5주차 ${g.week5 === 'yes' ? '운영' : '제외'}</span>` : ''}
         <span class="sp"></span>
         <button class="btn sm" data-act="addDept" data-g="${g.id}">+ 프로그램</button>

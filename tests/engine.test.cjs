@@ -168,3 +168,19 @@ test('분류별 운영 기간: 분기 밖 날도 계산하고 가까운 분기�
   assert.ok(r2.every((r) => r.dates.every((d) => d >= '2026-04-01' && d <= '2027-02-19')));
   assert.equal(E.groupPeriod(mk(), 'a'), null, '비우면 분기 따름');
 });
+
+test('분류별 방학 중 운영: 프로그램 → 분류 → 학사일정 순서로 적용된다', () => {
+  const mk = () => { const st = sample2026({}); st.groups = [{ id: 'a', name: '늘봄' }, { id: 'b', name: '방과후' }]; st.depts.forEach((d, i) => { d.group = i < 5 ? 'a' : 'b'; }); return st; };
+  const inVac = (st, g) => E.computeStats(st, '연간').depts.filter((r) => r.dept.group === g).flatMap((r) => r.dates).filter((d) => (d >= '2026-07-24' && d <= '2026-08-23') || d >= '2027-01-08').length;
+  const base = mk();
+  assert.ok(inVac(base, 'a') > 0, '학사일정상 방학 운영(run:true)이면 방학 수업 있음');
+  const off = mk(); off.groups[0].vacRun = 'no';
+  assert.equal(inVac(off, 'a'), 0, '분류 미운영 → 방학 수업 없음');
+  assert.equal(inVac(off, 'b'), inVac(base, 'b'), '다른 분류는 그대로');
+  const one = mk(); one.groups[0].vacRun = 'no'; one.depts[0].vacRun = 'yes';
+  const d0 = E.computeStats(one, '연간').depts.find((r) => r.dept.name === one.depts[0].name);
+  assert.ok(d0.dates.some((d) => d >= '2027-01-08'), '프로그램 개별 운영이 분류보다 우선');
+  const on = mk(); on.cal.vacations.forEach((v) => { v.run = false; }); on.groups[1].vacRun = 'yes';
+  assert.ok(inVac(on, 'b') > 0, '학사일정 미운영이어도 분류 운영이면 방학 수업');
+  assert.equal(inVac(on, 'a'), 0);
+});

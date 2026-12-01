@@ -152,6 +152,12 @@ function commonOpen(state, day) {
   return baseOpen(day, 'inherit') && !(day.wk >= 5 && !week5On(state, null));
 }
 
+/* 분류별 방학 중 운영: 'yes' | 'no' | 'inherit'(방학마다 학사일정의 ‘방과후 운영’ 설정) */
+function groupVacRun(state, gid) {
+  const g = (state.groups || []).find((x) => x.id === gid);
+  return g && (g.vacRun === 'yes' || g.vacRun === 'no') ? g.vacRun : 'inherit';
+}
+
 /* 분류(카테고리)별 운영 기간: 시작·종료일을 따로 정했으면 {a, b}, 아니면 null(방과후 분기 기간을 따름)
    한쪽만 정했으면 다른 쪽은 분기 전체의 처음·끝 */
 function groupPeriod(state, gid) {
@@ -181,7 +187,9 @@ function deptSessions(state, days, dept, opts) {
   // 분류에 운영 기간을 따로 정했으면 분기 대신 그 기간으로 계산(분기 밖의 날은 가까운 분기로 집계)
   const gp = groupPeriod(state, dept.group);
   const inP = (day) => (gp ? day.n >= gp.a && day.n <= gp.b && day.qb >= 0 : day.q >= 0);
-  const open = (day) => inP(day) && baseOpen({ ...day, q: 0 }, dept.vacRun);
+  // 방학 중 운영: 프로그램 설정 → 분류 설정 → 학사일정(방학별) 설정 순서
+  const vr = dept.vacRun === 'yes' || dept.vacRun === 'no' ? dept.vacRun : groupVacRun(state, dept.group);
+  const open = (day) => inP(day) && baseOpen({ ...day, q: 0 }, vr);
   const put = (day) => (gp && day.q !== day.qb ? { ...day, q: day.qb } : day);
   const out = [], cand = {}, missed = {};
   for (const day of days) {
@@ -264,4 +272,4 @@ function computeStats(state, scope) {
   return { days, scopedDays: allDays, months, weekday, wdClosed, depts, teachers: [...tmap.values()] };
 }
 
-if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, groupWeek5, groupPeriod, commonOpen, d2n, n2d, dowOf, parseDateList, holidaysInRange, setHolidayOverrides, builtinHolidays, buildCalendar, deptSessions, computeStats, baseOpen, KR_HOLIDAYS, DOW };
+if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, groupWeek5, groupPeriod, groupVacRun, commonOpen, d2n, n2d, dowOf, parseDateList, holidaysInRange, setHolidayOverrides, builtinHolidays, buildCalendar, deptSessions, computeStats, baseOpen, KR_HOLIDAYS, DOW };
