@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.6';
+const APP_VERSION = '1.20.7';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.7', '2026-12-05', '3단계 분류별 운영 기간 표: 가로 스크롤 없이 한 화면에 들어오도록 분류명·적용 기간을 줄바꿈하고 칸 너비 조정'],
   ['1.20.6', '2026-12-05', '연간 달력 인쇄에 학년도 시작일·종료일 표시(날짜 테두리 강조 + 그달 일정 목록에 ‘학년도 시작/끝’)'],
   ['1.20.5', '2026-12-05', '2단계 ‘학사일정’ 제목 옆에 해당 학년도 수업일수(1학기·2학기 나눠서) 표시 — 평일 중 방학·공휴일·재량휴업일·기타 휴업을 뺀 날'],
   ['1.20.4', '2026-12-05', '상단 제목 아래 현재 작업 중인 학교 이름을 굵은 배지(🏫)로 강조, 휴대폰 화면에서도 학교 이름·학년도 표시'],
@@ -1309,16 +1310,16 @@ function groupPeriodBox(days) {
     const vacRunAny = S.cal.vacations.some((v) => v.run), vacAll = S.cal.vacations.length && S.cal.vacations.every((v) => v.run);
     const inhTxt = !S.cal.vacations.length ? '방학 없음' : vacAll ? '운영' : vacRunAny ? '방학별' : '미운영';
     return `<tr class="${own ? 'gp-own' : ''}">
-      <td><b>${esc(g.name || '(이름 없는 분류)')}</b> <span class="muted">프로그램 ${n}개</span></td>
+      <td class="gp-nm"><b>${esc(g.name || '(이름 없는 분류)')}</b> <span class="muted">프로그램 ${n}개</span></td>
       <td><input class="in sm" type="date" data-b="groups.${gi}.start" value="${esc(g.start)}"></td>
       <td><input class="in sm" type="date" data-b="groups.${gi}.end" value="${esc(g.end)}"></td>
       <td class="gp-vac"><div class="seg" data-seg="groups.${gi}.vacRun"><button class="${gv === 'inherit' ? 'on' : ''}" data-v="inherit" title="2단계 방학마다의 ‘방과후 운영’ 설정을 따릅니다">학사일정 (${inhTxt})</button><button class="${gv === 'yes' ? 'on' : ''}" data-v="yes">운영</button><button class="${gv === 'no' ? 'on' : ''}" data-v="no">미운영</button></div></td>
-      <td>${bad ? '<span class="tag warn">종료일이 시작일보다 앞섭니다</span>' : own ? `<span class="tag acc">따로 지정</span> <span class="muted">${fmtDate(n2d(gp.a), false)} ~ ${fmtDate(n2d(gp.b), false)}${outQ ? ` · 분기 밖 운영일 ${outQ}일 포함` : ''}</span>` : `<span class="muted">분기 기간 따름 (${qRange})</span>`}</td>
+      <td class="gp-rng">${bad ? '<span class="tag warn">종료일이 시작일보다 앞섭니다</span>' : own ? `<span class="tag acc">따로 지정</span> <span class="gp-d">${fmtDate(n2d(gp.a), false)} ~ ${fmtDate(n2d(gp.b), false)}</span>${outQ ? `<span class="muted gp-x">분기 밖 운영일 ${outQ}일 포함</span>` : ''}` : `<span class="muted">분기 기간 따름</span> <span class="muted gp-x">${qRange}</span>`}</td>
       <td class="r">${own ? `<button class="btn sm ghost" data-gpclear="${gi}" title="분기 기간 따르기로 되돌리기">비우기</button>` : ''}</td></tr>`;
   }).join('');
   return `<div class="sec gp-box"><div class="sec-h" style="margin:0 0 6px"><div><h3 style="margin:0">분류별 운영 기간</h3>
       <div class="help" style="margin:2px 0 0">늘봄·돌봄 프로그램처럼 방과후학교 분기와 다르게 시작·종료하는 분류는 기간을 따로 정하세요. 정한 기간 안의 수업일은 분기 기간 밖이어도 계산되며, 분기별 통계에서는 그날이 든 분기(분기 사이·뒤의 날은 바로 앞 분기)로 집계됩니다. 한쪽만 정하면 다른 쪽은 분기 전체의 처음·끝을 씁니다. <b>방학 중 운영</b>은 이 분류의 프로그램이 방학에도 수업하는지 정합니다(‘학사일정’은 2단계 방학마다의 ‘방과후 운영’ 설정을 따름). 프로그램 하나만 다르게 하려면 4단계 ▸ 상세에서 바꾸세요.</div></div></div>
-    <div class="tbl-wrap"><table class="t edit m-gp"><thead><tr><th style="width:22%">분류</th><th style="width:150px">시작일</th><th style="width:150px">종료일</th><th>방학 중 운영</th><th>적용 기간</th><th style="width:64px"></th></tr></thead>
+    <div class="tbl-wrap"><table class="t edit m-gp"><thead><tr><th>분류</th><th style="width:140px">시작일</th><th style="width:140px">종료일</th><th style="width:1%">방학 중 운영</th><th>적용 기간</th><th style="width:1%"></th></tr></thead>
     <tbody>${rows || '<tr><td colspan="6" class="empty">4단계에서 분류를 먼저 만드세요.</td></tr>'}</tbody></table></div></div>`;
 }
 
