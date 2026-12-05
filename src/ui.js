@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.5';
+const APP_VERSION = '1.20.6';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.6', '2026-12-05', '연간 달력 인쇄에 학년도 시작일·종료일 표시(날짜 테두리 강조 + 그달 일정 목록에 ‘학년도 시작/끝’)'],
   ['1.20.5', '2026-12-05', '2단계 ‘학사일정’ 제목 옆에 해당 학년도 수업일수(1학기·2학기 나눠서) 표시 — 평일 중 방학·공휴일·재량휴업일·기타 휴업을 뺀 날'],
   ['1.20.4', '2026-12-05', '상단 제목 아래 현재 작업 중인 학교 이름을 굵은 배지(🏫)로 강조, 휴대폰 화면에서도 학교 이름·학년도 표시'],
   ['1.20.3', '2026-12-05', '달력으로 입력: 방과후 분기 시작·끝, 프로그램 운영 기간(분류별·프로그램별) 시작·끝도 달력 칸에 표시'],
@@ -2345,13 +2346,13 @@ function yearCalendarHtml(mode = 'year') {
       if (d) {
         if (d.closure) cls += d.closure.type === '공휴일' ? ' yc-hol' : ' yc-sch';
         else if (d.vac) cls += ' yc-vac';
-        if (n === sem2) cls += ' yc-mark';
+        if (n === sem2 || n === a || n === b) cls += ' yc-mark';
         if (qStart.has(n)) cls += ' yc-q';
       } else cls += ' yc-out';
       cells += `<td class="${cls.trim()}">${n - first + 1}</td>`;
       if (w === 6 && n < last) cells += '</tr><tr>';
     }
-    // 이달의 일정: 휴업일(연속은 묶음) · 방학 · 2학기 시작 · 분기 시작
+    // 이달의 일정: 학년도 시작 · 휴업일(연속은 묶음) · 방학 · 2학기 시작 · 분기 시작 · 학년도 끝
     const ev = [];
     const seen = new Set();
     c.closures.filter((x) => (x.start || '').startsWith(ym)).sort((p, q) => (p.start < q.start ? -1 : 1)).forEach((x) => {
@@ -2359,13 +2360,15 @@ function yearCalendarHtml(mode = 'year') {
       ev.push(`<span class="${x.type === '공휴일' ? 'yc-t-hol' : 'yc-t-sch'}">${md(x.start)}${x.end && x.end !== x.start ? '~' + md(x.end) : ''} ${esc(x.name || x.type)}</span>`);
     });
     c.vacations.filter((v) => (v.start || '').startsWith(ym)).forEach((v) => ev.push(`<span class="yc-t-vac">${md(v.start)}~${v.end ? md(v.end) : ''} ${esc(v.name || '방학')}</span>`));
+    if (c.start.startsWith(ym)) ev.unshift(`<span class="yc-t-mark">${md(c.start)} 학년도 시작</span>`);
     if (!isNaN(sem2) && c.sem2Start.startsWith(ym)) ev.push(`<span class="yc-t-mark">${md(c.sem2Start)} 2학기 시작</span>`);
     S.quarters.filter((q) => (q.start || '').startsWith(ym)).forEach((q) => ev.push(`<span class="yc-t-q">${md(q.start)} ${esc(q.name)} 시작</span>`));
+    if (c.end.startsWith(ym)) ev.push(`<span class="yc-t-mark">${md(c.end)} 학년도 끝</span>`);
     return `<div class="yc-month"><div class="yc-mh">${y !== Number(months[0].slice(0, 4)) || m === Number(months[0].slice(5, 7)) ? `<small>${y}</small> ` : ''}${m}월</div>
       <table class="yc-t"><thead><tr><th class="yc-sun">일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="yc-sat">토</th></tr></thead><tbody><tr>${cells}</tr></tbody></table>
       <div class="yc-ev">${ev.join('') || '<span class="muted">–</span>'}</div></div>`;
   };
-  const legend = `<div class="yc-legend"><span><i class="yc-hol"></i>공휴일</span><span><i class="yc-sch"></i>학교 휴업일·미운영일</span><span><i class="yc-vac"></i>방학</span><span><i class="yc-mark"></i>2학기 시작</span><span><i class="yc-q"></i>분기 시작</span></div>`;
+  const legend = `<div class="yc-legend"><span><i class="yc-hol"></i>공휴일</span><span><i class="yc-sch"></i>학교 휴업일·미운영일</span><span><i class="yc-vac"></i>방학</span><span><i class="yc-mark"></i>학년도 시작·끝, 2학기 시작</span><span><i class="yc-q"></i>분기 시작</span></div>`;
   const page = (title, range, list, cls) => `<div class="pv-page yc ${cls}"><div class="pv-head"><div><h2>${esc(title)}</h2><div class="pv-sub">${esc([S.info.school, range].filter(Boolean).join(' · '))}</div></div>${legend}</div>
     <div class="yc-grid">${list.map(monthHtml).join('')}</div>
     <div class="yc-foot">출력일 ${esc(new Date().toLocaleDateString('ko-KR'))} · ClassCount</div></div>`;
