@@ -634,3 +634,17 @@ body.pv-print .pv-content .month,body.pv-print .pv-content .qcard,body.pv-print 
 .yc-ev{font-size:9.5px;line-height:1.35;margin-top:3px;min-height:26px;display:flex;flex-wrap:wrap;gap:0 6px;color:#444}
 .yc-t-hol{color:#c0392b} .yc-t-sch{color:#6b4fa3} .yc-t-vac{color:#9a5b00} .yc-t-mark{color:var(--acc);font-weight:700} .yc-t-q{color:#9a6a12}
 .yc-foot{margin-top:6px;text-align:right;font-size:10px;color:#999}
+/* 버전·학년도 강조 */
+.brand-ver{font-size:11px;font-weight:600;color:var(--mute);vertical-align:2px;font-variant-numeric:tabular-nums}
+.yr-hl{display:inline-block;color:#fff;background:var(--acc);border-radius:6px;padding:0 7px;font-weight:700;line-height:1.5}
+.yr-hl.past{background:#8a8a86}
+/* 여러 쪽 출력 */
+.pv-page + .pv-page{margin-top:36px;padding-top:24px;border-top:2px dashed #c9c7c0}
+.pv-capture .pv-page + .pv-page{border-top-color:#fff}
+body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-before:page;page-break-before:always}
+.yc-half .yc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.yc-half .yc-grid{gap:14px 16px}
+.yc-half .yc-mh{font-size:17px}
+.yc-half .yc-t th{font-size:12px}
+.yc-half .yc-t td{font-size:14px;height:31px}
+.yc-half .yc-ev{font-size:11.5px;min-height:34px}
