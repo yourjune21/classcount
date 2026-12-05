@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.18.1';
-const APP_DATE = '2026-12-01';
+const APP_VERSION = '1.19.0';
+const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.19.0', '2026-12-05', '2단계 학사일정에 ‘연간 달력 인쇄’: 학년도 전체(3월~2월)를 한 장짜리 달력으로 미리 보고 인쇄·PDF·JPG로 저장(공휴일·학교 휴업일·방학·2학기 시작·분기 시작 표시, 달마다 일정 목록). 화면 맨 아래에 기능 개선 및 오류 제보 메일 주소'],
   ['1.18.1', '2026-12-01', '분류별 운영 기간에 ‘방학 중 운영’(학사일정 따름/운영/미운영) 추가. 적용 순서: 프로그램 설정 → 분류 설정 → 2단계 방학별 설정'],
   ['1.18.0', '2026-12-01', '3단계 이름을 ‘프로그램 운영 기간’으로 바꾸고, 프로그램 분류별로 운영 시작일·종료일을 따로 정하는 기능 추가(방과후학교 분기와 다르게 끝나는 늘봄·돌봄 등). 정한 기간의 수업일은 분기 밖이어도 계산되고 분기별 통계에서는 가까운 분기로 집계. 방과후학교 분기는 3단계 아래 칸으로 옮김'],
   ['1.17.0', '2026-11-27', '바로 접속 링크(공유): 비밀번호를 입력하지 않고 바로 들어오는 링크를 편집용·보기 전용으로 만들기(1단계 기본 정보·메뉴). 링크의 접속 키는 주소의 # 뒤에만 있어 서버 기록에 남지 않으며, 끄기·새로 만들기로 언제든 막을 수 있고 비밀번호를 바꾸면 모두 꺼짐'],
@@ -1004,7 +1005,7 @@ function renderFooter() {
   const f = $('#appFooter'); if (!f) return;
   const env = BE === 'http' ? 'Cloudflare' : BE === 'claude' ? 'claude.ai' : OFFLINE || DEMO ? '이 기기' : '';
   const mismatch = BE === 'http' && SERVER_VERSION && SERVER_VERSION !== APP_VERSION;
-  f.innerHTML = `<span><b>ClassCount</b> 방과후학교 수업시수 계산기</span><span class="dot">·</span><span class="num">v${APP_VERSION}</span><span class="dot">·</span><span class="num">${APP_DATE}</span>${env ? `<span class="dot">·</span><span>${env}</span>` : ''}${BE === 'http' && SERVER_VERSION ? `<span class="dot">·</span><span class="num ${mismatch ? 'ver-warn' : ''}" title="${mismatch ? '화면과 서버 버전이 다릅니다. cloudflare-upload.zip을 다시 배포하세요.' : ''}">서버 v${esc(SERVER_VERSION)}${mismatch ? ' ⚠' : ''}</span>` : ''}<span class="dot">·</span><button class="linkbtn" data-act="changelog">변경 내역</button><span class="dot">·</span><a class="linkbtn" href="${GITHUB_URL}" target="_blank" rel="noopener">GitHub</a><div class="credit">제작자: 대전광역시교육청 1기 늘봄지원실장 yourjune</div>`;
+  f.innerHTML = `<span><b>ClassCount</b> 방과후학교 수업시수 계산기</span><span class="dot">·</span><span class="num">v${APP_VERSION}</span><span class="dot">·</span><span class="num">${APP_DATE}</span>${env ? `<span class="dot">·</span><span>${env}</span>` : ''}${BE === 'http' && SERVER_VERSION ? `<span class="dot">·</span><span class="num ${mismatch ? 'ver-warn' : ''}" title="${mismatch ? '화면과 서버 버전이 다릅니다. cloudflare-upload.zip을 다시 배포하세요.' : ''}">서버 v${esc(SERVER_VERSION)}${mismatch ? ' ⚠' : ''}</span>` : ''}<span class="dot">·</span><button class="linkbtn" data-act="changelog">변경 내역</button><span class="dot">·</span><a class="linkbtn" href="${GITHUB_URL}" target="_blank" rel="noopener">GitHub</a><div class="credit">제작자: 대전광역시교육청 1기 늘봄지원실장 yourjune</div><div class="credit">기능 개선 및 오류 제보: <a href="mailto:yourjune@dje.go.kr?subject=${encodeURIComponent('[ClassCount] 기능 개선·오류 제보 (v' + APP_VERSION + ')')}">yourjune@dje.go.kr</a></div>`;
 }
 function changelogModal() {
   modal('변경 내역', `<p>현재 버전 <b>v${APP_VERSION}</b> (${APP_DATE})${BE === 'http' && SERVER_VERSION ? ` · 서버 v${esc(SERVER_VERSION)}` : ''}</p>
@@ -1141,6 +1142,7 @@ function renderStep2() {
     <div class="toolbar" style="margin:12px 0 0">
       ${!c.start && S.info.year ? `<button class="btn sm" data-act="defaultYear">${S.info.year}.3.1. ~ ${Number(S.info.year) + 1}.2.말.로 채우기</button>` : ''}
       <button class="btn sm" data-act="autoHol" ${stepDone(2) ? '' : 'disabled'}>공휴일 자동 추가</button>
+      <button class="btn sm" data-act="yearCal" ${stepDone(2) ? '' : 'disabled'} title="학사일정을 한 장짜리 연간 달력으로 미리 보고 인쇄·PDF·JPG로 저장">🖨 연간 달력 인쇄</button>
       <span class="sp"></span>
       <button class="btn sm ghost" data-act="semAll" data-v="1">모두 펼치기</button><button class="btn sm ghost" data-act="semAll" data-v="0">모두 접기</button>
     </div>
@@ -2054,6 +2056,12 @@ function statCloneHtml() {
 }
 function statPreview() {
   const html = statCloneHtml(); if (!html) return toast('출력할 화면이 없습니다.');
+  openPreview(html, { fitPage: false, base: '' });
+}
+// 미리보기 창 공용: opts.fitPage = 한 장에 맞춰 줄임, opts.orient = 처음 용지 방향, opts.base = 파일 이름
+function openPreview(html, opts = {}) {
+  PV.fitPage = !!opts.fitPage; PV.base = opts.base || '';
+  if (opts.orient) PV.orient = opts.orient;
   let ov = $('#pvOverlay'); if (ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'pvOverlay';
   ov.innerHTML = `<div class="pv-bar">
@@ -2070,8 +2078,10 @@ function statPreview() {
     paper.style.width = pg.w * pxPerMm + 'px'; paper.style.padding = PV_MARGIN * pxPerMm + 'px';
     content.style.zoom = 1; content.style.width = innerW + 'px';
     const natural = Math.max(innerW, content.scrollWidth);
-    const z = Math.min(1, innerW / natural); PV.zoom = z; PV.natural = natural;
-    content.style.width = natural + 'px'; content.style.zoom = z;
+    let z = Math.min(1, innerW / natural);
+    content.style.width = natural + 'px';
+    if (PV.fitPage) { content.style.zoom = 1; const innerH = (pg.h - PV_MARGIN * 2) * pxPerMm - 4; z = Math.min(z, innerH / content.scrollHeight); }
+    PV.zoom = z; PV.natural = natural; content.style.zoom = z;
     const pages = Math.max(1, Math.ceil((content.scrollHeight * z) / ((pg.h - PV_MARGIN * 2) * pxPerMm)));
     PV.pages = pages;
     $('#pvInfo').textContent = `A4 ${PV.orient === 'portrait' ? '세로' : '가로'} · 약 ${pages}쪽${z < 0.999 ? ` · ${Math.round(z * 100)}%로 줄임` : ''}`;
@@ -2095,7 +2105,7 @@ function statPreview() {
   }));
   ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 }
-function pvFileBase() { const tab = (($('.tabs [data-tab].on') || {}).textContent || '통계').trim(); const d = new Date(); return `ClassCount_${S.info.school || '학교'}_${tab}_${d.getMonth() + 1}월${d.getDate()}일`; }
+function pvFileBase() { if (PV.base) { const d = new Date(); return `ClassCount_${S.info.school || '학교'}_${PV.base}_${d.getMonth() + 1}월${d.getDate()}일`; } const tab = (($('.tabs [data-tab].on') || {}).textContent || '통계').trim(); const d = new Date(); return `ClassCount_${S.info.school || '학교'}_${tab}_${d.getMonth() + 1}월${d.getDate()}일`; }
 // 출력용 문서(스타일 포함): 인쇄·이미지 공용
 function pvDocCss() { return [...document.querySelectorAll('style')].map((x) => x.textContent).join('\n'); }
 function pvPrint() {
@@ -2136,7 +2146,9 @@ async function pvPdf() {
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').catch(() => { throw new Error('PDF 모듈을 불러오지 못했습니다. ‘인쇄’에서 PDF로 저장을 골라 보세요.'); });
   const pg = PV_PAGE[PV.orient], m = PV_MARGIN, cw = pg.w - m * 2, ch = pg.h - m * 2;
   const pdf = new window.jspdf.jsPDF({ orientation: PV.orient, unit: 'mm', format: 'a4' });
-  const pxPerPage = Math.floor(cv.width * (ch / cw));   // 한 쪽에 들어갈 그림 높이(px)
+  // 미리보기에서 줄인 비율대로 그림 폭을 정함(한 장 맞춤일 때 폭보다 높이 때문에 더 줄어들 수 있음)
+  const innerWpx = cw * pxPerMm, iw = Math.min(cw, cw * ((PV.zoom || 1) * (PV.natural || innerWpx)) / innerWpx), ix = m + (cw - iw) / 2;
+  const pxPerPage = Math.floor(cv.width * (ch / iw)) + (PV.fitPage ? 4 : 0);   // 한 쪽에 들어갈 그림 높이(px)
   // 표의 줄 경계에서 자르기 위해, 자를 위치 근처의 흰 줄을 찾음
   const ctx = cv.getContext('2d');
   const isBlankRow = (y) => { const d = ctx.getImageData(0, y, cv.width, 1).data; let dark = 0; for (let i = 0; i < d.length; i += 16) if (d[i] < 200) dark++; return dark < 3; };
@@ -2147,11 +2159,61 @@ async function pvPdf() {
     const part = document.createElement('canvas'); part.width = cv.width; part.height = h;
     part.getContext('2d').drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
     if (!first) pdf.addPage(); first = false;
-    pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, cw, (h * cw) / cv.width);
+    pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', ix, m, iw, Math.min(ch, (h * iw) / cv.width));
     y += h;
   }
   const r = await saveFile(pvFileBase() + '.pdf', pdf.output('blob'));
   toast(r === 'saved' ? 'PDF 파일로 저장했습니다.' : '이 화면에서는 파일 저장을 쓸 수 없습니다.');
+}
+
+/* ================= 연간 학사일정 달력 (한 장 인쇄) ================= */
+function yearCalendarHtml() {
+  const c = S.cal, a = d2n(c.start), b = d2n(c.end);
+  if (isNaN(a) || isNaN(b) || b < a) return '';
+  const days = buildCalendar(S), byN = new Map(days.map((d) => [d.n, d]));
+  const sem2 = d2n(c.sem2Start);
+  const qStart = new Map(S.quarters.filter((q) => !isNaN(d2n(q.start))).map((q) => [d2n(q.start), q.name]));
+  const months = []; for (let n = a; n <= b; n++) { const ym = n2d(n).slice(0, 7); if (!months.includes(ym)) months.push(ym); }
+  const md = (iso) => `${Number(iso.slice(5, 7))}.${Number(iso.slice(8, 10))}`;
+  const monthHtml = (ym) => {
+    const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), first = d2n(ym + '-01'), last = d2n(n2d(d2n((m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0') + '-01') - 1));
+    const lead = dowOf(first); let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<td></td>';
+    for (let n = first; n <= last; n++) {
+      const d = byN.get(n), w = dowOf(n); let cls = w === 0 ? 'yc-sun' : w === 6 ? 'yc-sat' : '';
+      if (d) {
+        if (d.closure) cls += d.closure.type === '공휴일' ? ' yc-hol' : ' yc-sch';
+        else if (d.vac) cls += ' yc-vac';
+        if (n === sem2) cls += ' yc-mark';
+        if (qStart.has(n)) cls += ' yc-q';
+      } else cls += ' yc-out';
+      cells += `<td class="${cls.trim()}">${n - first + 1}</td>`;
+      if (w === 6 && n < last) cells += '</tr><tr>';
+    }
+    // 이달의 일정: 휴업일(연속은 묶음) · 방학 · 2학기 시작 · 분기 시작
+    const ev = [];
+    const seen = new Set();
+    c.closures.filter((x) => (x.start || '').startsWith(ym)).sort((p, q) => (p.start < q.start ? -1 : 1)).forEach((x) => {
+      const key = x.start + x.name; if (seen.has(key)) return; seen.add(key);
+      ev.push(`<span class="${x.type === '공휴일' ? 'yc-t-hol' : 'yc-t-sch'}">${md(x.start)}${x.end && x.end !== x.start ? '~' + md(x.end) : ''} ${esc(x.name || x.type)}</span>`);
+    });
+    c.vacations.filter((v) => (v.start || '').startsWith(ym)).forEach((v) => ev.push(`<span class="yc-t-vac">${md(v.start)}~${v.end ? md(v.end) : ''} ${esc(v.name || '방학')}</span>`));
+    if (!isNaN(sem2) && c.sem2Start.startsWith(ym)) ev.push(`<span class="yc-t-mark">${md(c.sem2Start)} 2학기 시작</span>`);
+    S.quarters.filter((q) => (q.start || '').startsWith(ym)).forEach((q) => ev.push(`<span class="yc-t-q">${md(q.start)} ${esc(q.name)} 시작</span>`));
+    return `<div class="yc-month"><div class="yc-mh">${y !== Number(months[0].slice(0, 4)) || m === Number(months[0].slice(5, 7)) ? `<small>${y}</small> ` : ''}${m}월</div>
+      <table class="yc-t"><thead><tr><th class="yc-sun">일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="yc-sat">토</th></tr></thead><tbody><tr>${cells}</tr></tbody></table>
+      <div class="yc-ev">${ev.join('') || '<span class="muted">–</span>'}</div></div>`;
+  };
+  const sub = [S.info.school, `${fmtDate(c.start)} ~ ${fmtDate(c.end)}`].filter(Boolean).join(' · ');
+  return `<div class="yc"><div class="pv-head"><div><h2>${esc(S.info.year ? S.info.year + '학년도 ' : '')}학사일정 (연간 달력)</h2><div class="pv-sub">${esc(sub)}</div></div>
+      <div class="yc-legend"><span><i class="yc-hol"></i>공휴일</span><span><i class="yc-sch"></i>학교 휴업일·미운영일</span><span><i class="yc-vac"></i>방학</span><span><i class="yc-mark"></i>2학기 시작</span><span><i class="yc-q"></i>분기 시작</span></div></div>
+    <div class="yc-grid">${months.map(monthHtml).join('')}</div>
+    <div class="yc-foot">출력일 ${esc(new Date().toLocaleDateString('ko-KR'))} · ClassCount</div></div>`;
+}
+function yearCalendarPreview() {
+  const html = yearCalendarHtml();
+  if (!html) return toast('2단계에서 학년도 시작일·종료일을 먼저 입력하세요.');
+  openPreview(html, { fitPage: true, orient: 'landscape', base: '연간학사일정' });
 }
 
 /* ================= 이벤트 ================= */
@@ -2260,7 +2322,7 @@ function rerenderKeepFocus() {
 }
 function rerenderSoft() { const sy = window.scrollY; render(); window.scrollTo(0, sy); }
 
-const RO_ACTS = new Set(['makeCurrentYear', 'statPreview', 'printSheet', 'printSheetT', 'saveNow', 'asOfToday', 'changelog', 'backCurrentYear', 'shareList', 'adminLogin', 'adminLogout', 'copyTable', 'copyDates', 'exportXlsx', 'backup', 'semAll', 'groupAll', 'backAdmin', 'logout', 'toGate', 'openAdmin']);
+const RO_ACTS = new Set(['yearCal', 'makeCurrentYear', 'statPreview', 'printSheet', 'printSheetT', 'saveNow', 'asOfToday', 'changelog', 'backCurrentYear', 'shareList', 'adminLogin', 'adminLogout', 'copyTable', 'copyDates', 'exportXlsx', 'backup', 'semAll', 'groupAll', 'backAdmin', 'logout', 'toGate', 'openAdmin']);
 function onClick(e) {
   if (dragJustEnded) return;
   if (e.target.closest('#saveChip') && MODE === 'app' && CUR && !RO) { ACTIONS.saveNow(); return; }
@@ -2535,6 +2597,7 @@ const ACTIONS = {
   exportXlsx() { exportXlsx(); },
   printSheet() { confirmSheetModal(false); },
   statPreview() { statPreview(); },
+  yearCal() { yearCalendarPreview(); },
   printSheetT() { confirmSheetModal(true); },
   backupList() { backupModal(); },
   holidayAdmin() { holidayAdminModal(); },

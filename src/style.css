@@ -608,3 +608,29 @@ body.pv-print .pv-content .month,body.pv-print .pv-content .qcard,body.pv-print 
 }
 
 .gp-vac .seg button{white-space:nowrap;padding:5px 9px;font-size:12.5px}
+/* 연간 학사일정 달력 */
+.app-footer .credit a{color:var(--acc)}
+.yc{color:#222}
+.yc .pv-head{align-items:center}
+.yc-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:#555}
+.yc-legend span{display:inline-flex;align-items:center;gap:4px}
+.yc-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #ddd}
+.yc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
+.yc-month{border:1px solid #d8d6cf;border-radius:8px;padding:6px 7px 5px;break-inside:avoid}
+.yc-mh{font-weight:700;font-size:14px;margin-bottom:3px;color:var(--acc)}
+.yc-mh small{font-size:10.5px;color:#888;font-weight:600}
+.yc-t{width:100%;border-collapse:collapse;table-layout:fixed}
+.yc-t th{font-size:10px;color:#777;font-weight:600;padding:1px 0;text-align:center}
+.yc-t td{font-size:11px;text-align:center;padding:2px 0;height:19px;border-radius:4px;font-variant-numeric:tabular-nums}
+.yc-t .yc-sun{color:#c0392b} .yc-t .yc-sat{color:#2f6fb0}
+.yc-hol{background:#fde3e1 !important;color:#c0392b !important;font-weight:700}
+.yc-sch{background:#efe9f8 !important;color:#6b4fa3 !important;font-weight:700}
+.yc-vac{background:#fff1d9}
+.yc-mark{outline:2px solid var(--acc);outline-offset:-2px;font-weight:700}
+.yc-q{background-image:linear-gradient(#e0a33a,#e0a33a);background-size:70% 3px;background-position:50% 100%;background-repeat:no-repeat}
+.yc-legend i.yc-q{background-size:100% 3px}
+.yc-out{color:#ccc !important;background:none !important}
+.yc-legend i.yc-mark{background:#fff} .yc-legend i.yc-q{background:#fff}
+.yc-ev{font-size:9.5px;line-height:1.35;margin-top:3px;min-height:26px;display:flex;flex-wrap:wrap;gap:0 6px;color:#444}
+.yc-t-hol{color:#c0392b} .yc-t-sch{color:#6b4fa3} .yc-t-vac{color:#9a5b00} .yc-t-mark{color:var(--acc);font-weight:700} .yc-t-q{color:#9a6a12}
+.yc-foot{margin-top:6px;text-align:right;font-size:10px;color:#999}
