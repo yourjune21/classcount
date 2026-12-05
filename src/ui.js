@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.3';
+const APP_VERSION = '1.20.4';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.4', '2026-12-05', '상단 제목 아래 현재 작업 중인 학교 이름을 굵은 배지(🏫)로 강조, 휴대폰 화면에서도 학교 이름·학년도 표시'],
   ['1.20.3', '2026-12-05', '달력으로 입력: 방과후 분기 시작·끝, 프로그램 운영 기간(분류별·프로그램별) 시작·끝도 달력 칸에 표시'],
   ['1.20.2', '2026-12-05', '달력으로 입력: 방학 시작·끝, 공휴일·휴업일 이름도 달력 칸에 작은 글씨로 표시'],
   ['1.20.1', '2026-12-05', '달력으로 입력: 1·2학기 시작일·종료일을 달력 칸에 작은 글씨로 표시하고, 달력 위에 학기별 기간 표시'],
@@ -1031,9 +1032,9 @@ function setDateRanges() {
   });
 }
 // 휴대폰 화면: 입력 표를 카드로 바꿔 보여 줄 때 칸 이름(제목)을 붙임
-// 상단 제목 아래: 학교명 · 학년도(색으로 강조) · 학기
+// 상단 제목 아래: 학교명(굵은 배지로 강조) · 학년도(색으로 강조) · 학기
 function setSubTitle() {
-  const parts = [S.info.school ? esc(S.info.school) : '', yearLabel() ? `<b class="yr-hl${VIEW_YEAR ? ' past' : ''}">${esc(yearLabel())}</b>` : '', S.info.semester && S.info.semester !== '연간' ? esc(S.info.semester) : ''].filter(Boolean);
+  const parts = [S.info.school ? `<b class="sch-hl" title="현재 작업 중인 학교">🏫 ${esc(S.info.school)}</b>` : '', yearLabel() ? `<b class="yr-hl${VIEW_YEAR ? ' past' : ''}">${esc(yearLabel())}</b>` : '', S.info.semester && S.info.semester !== '연간' ? esc(S.info.semester) : ''].filter(Boolean);
   $('#subTitle').innerHTML = parts.join(' · ') || '학사일정 기반 강사별·분기별 수업시수 계산';
 }
 function labelEditCells() {

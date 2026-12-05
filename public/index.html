@@ -26,7 +26,7 @@ a{color:var(--acc)}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .logo{width:34px;height:34px;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
 .brand h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
-.brand .sub{font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub{font-size:12.5px;margin-top:2px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .sp{flex:1}
 .save-chip{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .save-chip i{width:7px;height:7px;border-radius:50%;background:#9bb8ad;display:inline-block}
@@ -200,7 +200,8 @@ details.more summary{cursor:pointer;color:var(--acc);font-size:13px;margin-top:8
 @media (max-width:560px){
   .g2,.g3,.g4{grid-template-columns:1fr}
   .wrap{padding:14px 12px 60px}
-  .brand .sub{display:none}
+  .brand .sub{display:block;font-size:11.5px;margin-top:3px}
+  .sch-hl{font-size:13.5px;padding:0 7px}
 }
 @media print{
   .top,.steps,.nav,.toolbar,.tabs,.no-print{display:none !important}
@@ -646,6 +647,8 @@ body.pv-print .pv-content .month,body.pv-print .pv-content .qcard,body.pv-print 
 .yc-foot{margin-top:6px;text-align:right;font-size:10px;color:#999}
 /* 버전·학년도 강조 */
 .brand-ver{font-size:11px;font-weight:600;color:var(--mute);vertical-align:2px;font-variant-numeric:tabular-nums}
+.sch-hl{display:inline-block;font-size:15px;font-weight:800;color:var(--ink);background:#fff;border:1.5px solid var(--acc);border-radius:7px;padding:1px 9px;line-height:1.5;vertical-align:middle;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand .sub .yr-hl{vertical-align:middle}
 .yr-hl{display:inline-block;color:#fff;background:var(--acc);border-radius:6px;padding:0 7px;font-weight:700;line-height:1.5}
 .yr-hl.past{background:#8a8a86}
 /* 여러 쪽 출력 */
@@ -1060,9 +1063,10 @@ if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, grou
 <script>
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.3';
+const APP_VERSION = '1.20.4';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.4', '2026-12-05', '상단 제목 아래 현재 작업 중인 학교 이름을 굵은 배지(🏫)로 강조, 휴대폰 화면에서도 학교 이름·학년도 표시'],
   ['1.20.3', '2026-12-05', '달력으로 입력: 방과후 분기 시작·끝, 프로그램 운영 기간(분류별·프로그램별) 시작·끝도 달력 칸에 표시'],
   ['1.20.2', '2026-12-05', '달력으로 입력: 방학 시작·끝, 공휴일·휴업일 이름도 달력 칸에 작은 글씨로 표시'],
   ['1.20.1', '2026-12-05', '달력으로 입력: 1·2학기 시작일·종료일을 달력 칸에 작은 글씨로 표시하고, 달력 위에 학기별 기간 표시'],
@@ -2091,9 +2095,9 @@ function setDateRanges() {
   });
 }
 // 휴대폰 화면: 입력 표를 카드로 바꿔 보여 줄 때 칸 이름(제목)을 붙임
-// 상단 제목 아래: 학교명 · 학년도(색으로 강조) · 학기
+// 상단 제목 아래: 학교명(굵은 배지로 강조) · 학년도(색으로 강조) · 학기
 function setSubTitle() {
-  const parts = [S.info.school ? esc(S.info.school) : '', yearLabel() ? `<b class="yr-hl${VIEW_YEAR ? ' past' : ''}">${esc(yearLabel())}</b>` : '', S.info.semester && S.info.semester !== '연간' ? esc(S.info.semester) : ''].filter(Boolean);
+  const parts = [S.info.school ? `<b class="sch-hl" title="현재 작업 중인 학교">🏫 ${esc(S.info.school)}</b>` : '', yearLabel() ? `<b class="yr-hl${VIEW_YEAR ? ' past' : ''}">${esc(yearLabel())}</b>` : '', S.info.semester && S.info.semester !== '연간' ? esc(S.info.semester) : ''].filter(Boolean);
   $('#subTitle').innerHTML = parts.join(' · ') || '학사일정 기반 강사별·분기별 수업시수 계산';
 }
 function labelEditCells() {
