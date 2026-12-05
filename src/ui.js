@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.7';
+const APP_VERSION = '1.20.8';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.8', '2026-12-05', '설날·추석처럼 이어지는 공휴일(대체공휴일 포함)을 하루씩 나누지 않고 ‘시작일~종료일’ 한 줄로 입력(공휴일 자동 추가·새 학년도 전환). 이미 하루씩 들어 있던 공휴일도 자동으로 묶음'],
   ['1.20.7', '2026-12-05', '3단계 분류별 운영 기간 표: 가로 스크롤 없이 한 화면에 들어오도록 분류명·적용 기간을 줄바꿈하고 칸 너비 조정'],
   ['1.20.6', '2026-12-05', '연간 달력 인쇄에 학년도 시작일·종료일 표시(날짜 테두리 강조 + 그달 일정 목록에 ‘학년도 시작/끝’)'],
   ['1.20.5', '2026-12-05', '2단계 ‘학사일정’ 제목 옆에 해당 학년도 수업일수(1학기·2학기 나눠서) 표시 — 평일 중 방학·공휴일·재량휴업일·기타 휴업을 뺀 날'],
@@ -83,6 +84,31 @@ let downloads = null;
 let saveTimer = null;
 
 /* ================= 저장: 쿠키(기기) + JSON 파일 ================= */
+// 설날·추석처럼 이어지는 공휴일(대체공휴일 포함)을 ‘시작일~종료일’ 한 줄로 묶음
+// 같은 이름(대체공휴일(설날)은 ‘설날’로 봄)이고, 사이에 주말만 있거나 겹치면 하나로 합침
+function holBase(name) {
+  const t = String(name || '').trim().replace(/\s*\(대체공휴일 포함\)$/, '');
+  const m = t.match(/^대체(?:공휴일)?\s*\((.+)\)$/) || t.match(/^대체공휴일\s+(.+)$/);
+  return m ? m[1].trim() : t;
+}
+function mergeHolidayClosures(list) {
+  const hol = [], rest = [];
+  (list || []).forEach((c) => (c.type === '공휴일' && !isNaN(d2n(c.start)) && holBase(c.name) ? hol : rest).push(c));
+  hol.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  const out = [];
+  hol.forEach((c) => {
+    const a = d2n(c.start), b = isNaN(d2n(c.end)) ? a : Math.max(a, d2n(c.end)), base = holBase(c.name);
+    const p = out.length ? out[out.length - 1] : null;
+    if (p && p._base === base) {
+      let gapOk = a <= p._b + 1;
+      if (!gapOk) { gapOk = true; for (let k = p._b + 1; k < a; k++) { const w = dowOf(k); if (w !== 0 && w !== 6) { gapOk = false; break; } } }
+      if (gapOk) { p._b = Math.max(p._b, b); if (c.name !== p.name || p._sub) p._sub = p._sub || /대체/.test(c.name) || /대체/.test(p.name); return; }
+    }
+    out.push({ ...c, _base: base, _a: a, _b: b, _sub: false });
+  });
+  const merged = out.map(({ _base, _a, _b, _sub, ...c }) => ({ ...c, end: _b > _a ? n2d(_b) : '', name: _sub ? `${_base}(대체공휴일 포함)` : c.name }));
+  return [...merged, ...rest].sort((a, b) => ((a.start || '9') < (b.start || '9') ? -1 : (a.start || '9') > (b.start || '9') ? 1 : 0));
+}
 function normalize(s) {
   const b = blankState();
   s = Object.assign(b, s || {});
@@ -94,6 +120,7 @@ function normalize(s) {
   if (!s.cal.weekMode) s.cal.weekMode = 'nth';
   s.cal.vacations = (s.cal.vacations || []).map((v, i) => ({ id: v.id || uid(), sem: v.sem || (i === 0 ? 1 : 2), name: v.name || '', start: v.start || '', end: v.end || '', run: v.run !== false, ...(v.auto != null ? { auto: v.auto } : {}) }));
   s.cal.closures = (s.cal.closures || []).map((c) => ({ id: c.id || uid(), sem: c.sem || 1, start: c.start || '', end: c.end || '', name: c.name || '', type: c.type || '기타' }));
+  s.cal.closures = mergeHolidayClosures(s.cal.closures);
   s.quarters = (s.quarters || []).map((q) => ({ id: q.id || uid(), name: q.name || '', start: q.start || '', end: q.end || '' }));
   if (!Array.isArray(s.groups) || !s.groups.length) s.groups = [{ id: uid(), name: '방과후학교', collapsed: false }];
   s.groups = s.groups.map((g) => ({ id: g.id || uid(), name: g.name || '', collapsed: !!g.collapsed, week5: g.week5 === 'yes' || g.week5 === 'no' ? g.week5 : 'inherit', start: g.start || '', end: g.end || '', vacRun: g.vacRun === 'yes' || g.vacRun === 'no' ? g.vacRun : 'inherit' }));
@@ -645,7 +672,7 @@ function buildNextYear(prev, opt) {
   nx.cal.start = ny + '-03-01'; nx.cal.end = n2d(d2n((ny + 1) + '-03-01') - 1); nx.cal.sem2Start = '';
   nx.cal.vacations = prev.cal.vacations.map((v) => ({ ...v, id: uid(), start: '', end: '' }));
   nx.cal.closures = opt.closure ? prev.cal.closures.filter((c) => c.type !== '공휴일').map((c) => ({ ...c, id: uid(), start: shiftYear(c.start), end: c.end ? shiftYear(c.end) : '' })) : [];
-  if (opt.hol) holidaysInRange(nx.cal.start, nx.cal.end).forEach((h) => { const w = dowOf(d2n(h.date)); if (w > 0 && w < 6 && !nx.cal.closures.some((c) => c.start === h.date)) nx.cal.closures.push({ id: uid(), sem: 0, start: h.date, end: '', name: h.name, type: '공휴일' }); });
+  if (opt.hol) holidaysInRange(nx.cal.start, nx.cal.end).forEach((h) => { const w = dowOf(d2n(h.date)); if (w > 0 && w < 6 && !nx.cal.closures.some((c) => c.start === h.date)) nx.cal.closures.push({ id: uid(), sem: 0, start: h.date, end: '', name: h.name, type: '공휴일' }); }); nx.cal.closures = mergeHolidayClosures(nx.cal.closures);
   nx.cal.closures.sort((a, b) => (a.start < b.start ? -1 : 1));
   nx.quarters = opt.quarter ? prev.quarters.map((q) => ({ ...q, id: uid(), start: shiftYear(q.start), end: shiftYear(q.end) })) : [];
   if (!opt.quarter) {
@@ -2710,16 +2737,17 @@ const ACTIONS = {
   addClosure(t) { const s = +t.dataset.sem; S.cal.closures.push({ id: uid(), sem: s, start: '', end: '', name: '', type: '재량휴업일' }); S.ui.semOpen[s] = true; save(); rerenderSoft(); },
   holIgnore() { S.cal.holIgnore = [...new Set([...(S.cal.holIgnore || []), ...missingHolidays().map((h) => h.date)])]; save(); rerenderSoft(); toast('이 공휴일들은 앞으로 안내하지 않습니다. 필요하면 ‘공휴일 자동 추가’로 넣을 수 있습니다.'); },
   autoHol() {
-    const hs = holidaysInRange(S.cal.start, S.cal.end), have = new Set(S.cal.closures.map((c) => c.start));
+    const hs = holidaysInRange(S.cal.start, S.cal.end), have = new Set();
+    S.cal.closures.forEach((c) => { const a = d2n(c.start), b = isNaN(d2n(c.end)) ? a : d2n(c.end); if (!isNaN(a)) for (let k = a; k <= b; k++) have.add(n2d(k)); });
     let added = 0, weekend = 0;
     hs.forEach((h) => {
       const w = dowOf(d2n(h.date)); if (w === 0 || w === 6) { weekend++; return; }
       if (have.has(h.date)) return;
       S.cal.closures.push({ id: uid(), sem: semOfDate(h.date) || 1, start: h.date, end: '', name: h.name, type: '공휴일' }); added++;
     });
-    S.cal.closures.sort((a, b) => ((a.start || '9') < (b.start || '9') ? -1 : 1));
+    S.cal.closures = mergeHolidayClosures(S.cal.closures);
     save(); rerenderSoft();
-    toast(added ? `평일 공휴일 ${added}일을 추가했습니다. (주말과 겹친 ${weekend}일은 생략)` : '추가할 공휴일이 없습니다.');
+    toast(added ? `평일 공휴일 ${added}일을 추가했습니다(설날·추석처럼 이어지는 날은 한 줄로 묶음). (주말과 겹친 ${weekend}일은 생략)` : '추가할 공휴일이 없습니다.');
   },
   pasteClosures(t) {
     const sem = +t.dataset.sem;
