@@ -717,3 +717,11 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
 .ci-sems{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2);margin:2px 0 6px}
 .ci-sems b{color:var(--acc);margin-right:4px}
 @media (max-width:640px){ .ci-lbl{font-size:9px;letter-spacing:-.6px} }
+.ci-lbl.ci-l-vac{color:#9a5b00}
+.ci-lbl.ci-l-hol{color:#c0392b}
+.ci-lbl.ci-l-sch{color:#6b4fa3}
+.ci-t td{height:auto;min-height:30px;padding:3px 0}
+.ci-t td .ci-lbl + .ci-lbl{margin-top:0}
+.ci-lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:641px){ .ci-lbl{font-size:8px;letter-spacing:-.6px} }
+.ci-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))} @media (max-width:640px){.ci-grid{grid-template-columns:1fr}}

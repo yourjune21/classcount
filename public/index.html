@@ -727,6 +727,14 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
 .ci-sems{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2);margin:2px 0 6px}
 .ci-sems b{color:var(--acc);margin-right:4px}
 @media (max-width:640px){ .ci-lbl{font-size:9px;letter-spacing:-.6px} }
+.ci-lbl.ci-l-vac{color:#9a5b00}
+.ci-lbl.ci-l-hol{color:#c0392b}
+.ci-lbl.ci-l-sch{color:#6b4fa3}
+.ci-t td{height:auto;min-height:30px;padding:3px 0}
+.ci-t td .ci-lbl + .ci-lbl{margin-top:0}
+.ci-lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:641px){ .ci-lbl{font-size:8px;letter-spacing:-.6px} }
+.ci-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))} @media (max-width:640px){.ci-grid{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -1049,9 +1057,10 @@ if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, grou
 <script>
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.1';
+const APP_VERSION = '1.20.2';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.2', '2026-12-05', '달력으로 입력: 방학 시작·끝, 공휴일·휴업일 이름도 달력 칸에 작은 글씨로 표시'],
   ['1.20.1', '2026-12-05', '달력으로 입력: 1·2학기 시작일·종료일을 달력 칸에 작은 글씨로 표시하고, 달력 위에 학기별 기간 표시'],
   ['1.20.0', '2026-12-05', '2단계 학사일정을 ‘목록으로 입력’과 ‘달력으로 입력’ 중에서 골라 입력(달력: 종류를 고르고 날짜를 눌러 휴업일·방학 넣기, 날짜를 누르면 그날 일정 고치기·지우기). ‘연간 달력 보기·인쇄’ 버튼을 제목 옆에 크게 표시'],
   ['1.19.1', '2026-12-05', '앱 이름 옆에 버전 표시, 상단 학년도를 색으로 강조. 연간 학사일정 인쇄에 ‘1쪽(연간) / 2쪽(학기별)’ 선택 추가(학기별은 2학기 시작일이 든 달부터 둘째 쪽, PDF도 2쪽)'],
@@ -2225,6 +2234,16 @@ function calInputBlock(days) {
   const semMarks = new Map();
   const addMark = (n, t) => { if (!isNaN(n) && n >= a && n <= b) semMarks.set(n, (semMarks.has(n) ? semMarks.get(n) + '·' : '') + t); };
   addMark(a, '1학기 시작'); addMark(s1e, '1학기 끝'); addMark(sem2, '2학기 시작'); addMark(b, '2학기 끝');
+  // 방학 시작·끝, 휴업일(공휴일 등) 이름도 글자로 (여러 날이면 첫날에 이름, 마지막 날에 ‘끝’)
+  const short = (t, k = 6) => {
+    t = String(t || '').replace(/\s+/g, ' ').trim()
+      .replace(/^대체공휴일\s*\((.+)\)$/, '대체 $1').replace('전국동시지방선거', '지방선거').replace('국회의원선거', '총선').replace('대통령선거', '대선').replace('부처님오신날', '부처님오신날');
+    const lim = t.startsWith('대체 ') ? k + 3 : k;
+    return t.length > lim ? t.slice(0, lim) + '…' : t;
+  };
+  const dayMarks = new Map(), addDay = (n, t, kind) => { if (isNaN(n) || n < a || n > b || !t) return; const l = dayMarks.get(n) || []; l.push({ t, kind }); dayMarks.set(n, l); };
+  c.vacations.forEach((v) => { const vs = d2n(v.start), ve = d2n(v.end), nm = short(v.name || '방학', 5); addDay(vs, nm + ' 시작', 'vac'); if (!isNaN(ve) && ve !== vs) addDay(ve, nm + ' 끝', 'vac'); });
+  c.closures.forEach((h) => { const hs = d2n(h.start), he = d2n(h.end), kind = h.type === '공휴일' ? 'hol' : 'sch'; addDay(hs, short(h.name || h.type), kind); if (!isNaN(he) && he > hs) addDay(he, short(h.name || h.type, 4) + ' 끝', kind); });
   const month = (ym) => {
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), first = d2n(ym + '-01');
     const last = d2n(n2d(d2n(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`) - 1));
@@ -2242,7 +2261,7 @@ function calInputBlock(days) {
         if (n === selN) cls += ' ci-sel';
         if (!isNaN(pickN) && n > pickN && brush !== 'pick' && brush !== 'erase') cls += ' ci-after';
       }
-      cells += `<td class="${cls.trim()}" ${d ? `data-cday="${iso}"` : ''} title="${esc(tip)}">${n - first + 1}${semMarks.has(n) ? `<span class="ci-lbl">${esc(semMarks.get(n).replace(/학기 /g, '학기\u00a0'))}</span>` : ''}</td>`;
+      cells += `<td class="${cls.trim()}" ${d ? `data-cday="${iso}"` : ''} title="${esc(tip)}">${n - first + 1}${semMarks.has(n) ? `<span class="ci-lbl">${esc(semMarks.get(n).replace(/학기 /g, '학기\u00a0'))}</span>` : ''}${(dayMarks.get(n) || []).map((x) => `<span class="ci-lbl ci-l-${x.kind}">${esc(x.t)}</span>`).join('')}</td>`;
       if (w === 6 && n < last) cells += '</tr><tr>';
     }
     return `<div class="ci-month"><div class="ci-mh">${m === 1 || ym === months[0] ? `<small>${y}</small> ` : ''}${m}월</div><table class="ci-t"><thead><tr><th class="ci-sun">일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="ci-sat">토</th></tr></thead><tbody><tr>${cells}</tr></tbody></table></div>`;
