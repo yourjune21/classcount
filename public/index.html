@@ -735,6 +735,9 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
 .ci-lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:641px){ .ci-lbl{font-size:8px;letter-spacing:-.6px} }
 .ci-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))} @media (max-width:640px){.ci-grid{grid-template-columns:1fr}}
+.ci-lbl.ci-l-q{color:#9a6a12}
+.ci-lbl.ci-l-prog{color:#2f6fb0}
+.ci-lg-txt b{font-weight:700;margin-right:6px} .ci-lg-txt .ci-l-sem{color:var(--acc)} .ci-lg-txt .ci-l-vac{color:#9a5b00} .ci-lg-txt .ci-l-hol{color:#c0392b} .ci-lg-txt .ci-l-sch{color:#6b4fa3} .ci-lg-txt .ci-l-q{color:#9a6a12} .ci-lg-txt .ci-l-prog{color:#2f6fb0}
 
 </style>
 </head>
@@ -1057,9 +1060,10 @@ if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, grou
 <script>
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.2';
+const APP_VERSION = '1.20.3';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.3', '2026-12-05', '달력으로 입력: 방과후 분기 시작·끝, 프로그램 운영 기간(분류별·프로그램별) 시작·끝도 달력 칸에 표시'],
   ['1.20.2', '2026-12-05', '달력으로 입력: 방학 시작·끝, 공휴일·휴업일 이름도 달력 칸에 작은 글씨로 표시'],
   ['1.20.1', '2026-12-05', '달력으로 입력: 1·2학기 시작일·종료일을 달력 칸에 작은 글씨로 표시하고, 달력 위에 학기별 기간 표시'],
   ['1.20.0', '2026-12-05', '2단계 학사일정을 ‘목록으로 입력’과 ‘달력으로 입력’ 중에서 골라 입력(달력: 종류를 고르고 날짜를 눌러 휴업일·방학 넣기, 날짜를 누르면 그날 일정 고치기·지우기). ‘연간 달력 보기·인쇄’ 버튼을 제목 옆에 크게 표시'],
@@ -2241,9 +2245,17 @@ function calInputBlock(days) {
     const lim = t.startsWith('대체 ') ? k + 3 : k;
     return t.length > lim ? t.slice(0, lim) + '…' : t;
   };
-  const dayMarks = new Map(), addDay = (n, t, kind) => { if (isNaN(n) || n < a || n > b || !t) return; const l = dayMarks.get(n) || []; l.push({ t, kind }); dayMarks.set(n, l); };
+  const progTip = new Map(), dayMarks = new Map(), addDay = (n, t, kind) => { if (isNaN(n) || n < a || n > b || !t) return; const l = dayMarks.get(n) || []; l.push({ t, kind }); dayMarks.set(n, l); };
   c.vacations.forEach((v) => { const vs = d2n(v.start), ve = d2n(v.end), nm = short(v.name || '방학', 5); addDay(vs, nm + ' 시작', 'vac'); if (!isNaN(ve) && ve !== vs) addDay(ve, nm + ' 끝', 'vac'); });
   c.closures.forEach((h) => { const hs = d2n(h.start), he = d2n(h.end), kind = h.type === '공휴일' ? 'hol' : 'sch'; addDay(hs, short(h.name || h.type), kind); if (!isNaN(he) && he > hs) addDay(he, short(h.name || h.type, 4) + ' 끝', kind); });
+  // 방과후 분기 시작·끝
+  S.quarters.forEach((q) => { const qs = d2n(q.start), qe = d2n(q.end), nm = short(q.name || '분기', 4); addDay(qs, nm + ' 시작', 'q'); if (!isNaN(qe) && qe !== qs) addDay(qe, nm + ' 끝', 'q'); });
+  // 프로그램 운영 기간: 분류별 기간(3단계), 프로그램 개별 기간(4단계 상세)
+  S.groups.forEach((g) => { if (!g.start && !g.end) return; const nm = short(g.name || '분류', 5); addDay(d2n(g.start), nm + ' 시작', 'prog'); addDay(d2n(g.end), nm + ' 끝', 'prog'); });
+  // 같은 날 여러 프로그램이 시작·끝나면 ‘프로그램 N개 시작’으로 묶음 (칸에 마우스를 올리면 이름 목록)
+  const pAgg = new Map(), pAdd = (n, nm, k) => { if (isNaN(n)) return; const key = n + '|' + k; pAgg.set(key, [...(pAgg.get(key) || []), nm]); };
+  S.depts.forEach((d) => { if (!d.name || (!d.start && !d.end)) return; pAdd(d2n(d.start), d.name, '시작'); pAdd(d2n(d.end), d.name, '끝'); });
+  pAgg.forEach((names, key) => { const [n, k] = key.split('|'); addDay(Number(n), names.length > 1 ? `프로그램 ${names.length}개 ${k}` : short(names[0], 5) + ' ' + k, 'prog'); progTip.set(Number(n), (progTip.get(Number(n)) ? progTip.get(Number(n)) + ' / ' : '') + names.join(', ') + ' ' + k); });
   const month = (ym) => {
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), first = d2n(ym + '-01');
     const last = d2n(n2d(d2n(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`) - 1));
@@ -2257,6 +2269,8 @@ function calInputBlock(days) {
         else if (d.vac) { cls += d.vac.run ? ' ci-vacon' : ' ci-vac'; tip += ' · ' + (d.vac.name || '방학') + (d.vac.run ? ' (방과후 운영)' : ''); }
         if (n === sem2) cls += ' ci-sem2';
         if (semMarks.has(n)) { cls += ' ci-mk'; tip += ' · ' + semMarks.get(n); }
+        (dayMarks.get(n) || []).forEach((x) => { if (x.kind !== 'prog' || !progTip.has(n)) tip += ' · ' + x.t; });
+        if (progTip.has(n)) tip += ' · ' + progTip.get(n);
         if (n === pickN) cls += ' ci-pick';
         if (n === selN) cls += ' ci-sel';
         if (!isNaN(pickN) && n > pickN && brush !== 'pick' && brush !== 'erase') cls += ' ci-after';
@@ -2278,7 +2292,7 @@ function calInputBlock(days) {
     <div class="ci-sems">${[['1학기', a, s1e], ['2학기', sem2, b]].map(([t, x, y]) => `<span><b>${t}</b> ${!isNaN(x) && !isNaN(y) && x <= y ? `${fmtDate(n2d(x))} ~ ${fmtDate(n2d(y))}` : '<span class="muted">위에서 1학기 종료일·2학기 시작일을 입력하세요</span>'}</span>`).join('')}</div>
     <div class="ci-hint ${CAL_PICK ? 'on' : ''}">${hint}</div>
     <div class="ci-grid">${months.map(month).join('')}</div>
-    <div class="ci-legend"><span><i class="ci-hol"></i>공휴일</span><span><i class="ci-sch"></i>학교 휴업일·미운영일</span><span><i class="ci-vac"></i>방학(방과후 미운영)</span><span><i class="ci-vacon"></i>방학(방과후 운영)</span><span><i class="ci-sem2"></i>2학기 시작</span></div>
+    <div class="ci-legend"><span class="ci-lg-txt"><b class="ci-l-sem">학기</b><b class="ci-l-vac">방학</b><b class="ci-l-hol">공휴일</b><b class="ci-l-sch">휴업일</b><b class="ci-l-q">분기</b><b class="ci-l-prog">프로그램</b> 글자 색</span><span><i class="ci-hol"></i>공휴일</span><span><i class="ci-sch"></i>학교 휴업일·미운영일</span><span><i class="ci-vac"></i>방학(방과후 미운영)</span><span><i class="ci-vacon"></i>방학(방과후 운영)</span><span><i class="ci-sem2"></i>2학기 시작</span></div>
     ${calSelPanel()}
   </div>`;
 }
