@@ -709,3 +709,11 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
   .card-h .sp{display:none}
 }
 .ci-sel-panel{position:sticky;bottom:8px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.18);max-height:55vh;overflow:auto}
+/* 달력 입력: 학기 시작·종료 표시 */
+.ci-t td{vertical-align:middle;line-height:1.15}
+.ci-lbl{display:block;font-size:8.5px;line-height:1.05;font-weight:700;color:var(--acc);letter-spacing:-.4px;white-space:nowrap;overflow:visible;margin-top:1px}
+.ci-mk{background-color:#eaf4ee}
+.ci-hol .ci-lbl,.ci-sch .ci-lbl{color:inherit}
+.ci-sems{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2);margin:2px 0 6px}
+.ci-sems b{color:var(--acc);margin-right:4px}
+@media (max-width:640px){ .ci-lbl{font-size:9px;letter-spacing:-.6px} }

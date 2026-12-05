@@ -719,6 +719,14 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
   .card-h .sp{display:none}
 }
 .ci-sel-panel{position:sticky;bottom:8px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.18);max-height:55vh;overflow:auto}
+/* 달력 입력: 학기 시작·종료 표시 */
+.ci-t td{vertical-align:middle;line-height:1.15}
+.ci-lbl{display:block;font-size:8.5px;line-height:1.05;font-weight:700;color:var(--acc);letter-spacing:-.4px;white-space:nowrap;overflow:visible;margin-top:1px}
+.ci-mk{background-color:#eaf4ee}
+.ci-hol .ci-lbl,.ci-sch .ci-lbl{color:inherit}
+.ci-sems{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2);margin:2px 0 6px}
+.ci-sems b{color:var(--acc);margin-right:4px}
+@media (max-width:640px){ .ci-lbl{font-size:9px;letter-spacing:-.6px} }
 
 </style>
 </head>
@@ -1041,9 +1049,10 @@ if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, grou
 <script>
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.20.1';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.1', '2026-12-05', '달력으로 입력: 1·2학기 시작일·종료일을 달력 칸에 작은 글씨로 표시하고, 달력 위에 학기별 기간 표시'],
   ['1.20.0', '2026-12-05', '2단계 학사일정을 ‘목록으로 입력’과 ‘달력으로 입력’ 중에서 골라 입력(달력: 종류를 고르고 날짜를 눌러 휴업일·방학 넣기, 날짜를 누르면 그날 일정 고치기·지우기). ‘연간 달력 보기·인쇄’ 버튼을 제목 옆에 크게 표시'],
   ['1.19.1', '2026-12-05', '앱 이름 옆에 버전 표시, 상단 학년도를 색으로 강조. 연간 학사일정 인쇄에 ‘1쪽(연간) / 2쪽(학기별)’ 선택 추가(학기별은 2학기 시작일이 든 달부터 둘째 쪽, PDF도 2쪽)'],
   ['1.19.0', '2026-12-05', '2단계 학사일정에 ‘연간 달력 인쇄’: 학년도 전체(3월~2월)를 한 장짜리 달력으로 미리 보고 인쇄·PDF·JPG로 저장(공휴일·학교 휴업일·방학·2학기 시작·분기 시작 표시, 달마다 일정 목록). 화면 맨 아래에 기능 개선 및 오류 제보 메일 주소'],
@@ -2211,6 +2220,11 @@ function calInputBlock(days) {
   const brush = S.ui.calBrush || 'pick', byN = new Map(days.map((d) => [d.n, d]));
   const sem2 = d2n(c.sem2Start), pickN = d2n(CAL_PICK), selN = d2n(CAL_SEL);
   const months = []; for (let n = a; n <= b; n++) { const ym = n2d(n).slice(0, 7); if (!months.includes(ym)) months.push(ym); }
+  // 학기 시작·종료일: 칸 안에 작은 글씨로 표시
+  const s1e = !isNaN(d2n(c.sem1End)) ? d2n(c.sem1End) : !isNaN(sem2) ? sem2 - 1 : NaN;
+  const semMarks = new Map();
+  const addMark = (n, t) => { if (!isNaN(n) && n >= a && n <= b) semMarks.set(n, (semMarks.has(n) ? semMarks.get(n) + '·' : '') + t); };
+  addMark(a, '1학기 시작'); addMark(s1e, '1학기 끝'); addMark(sem2, '2학기 시작'); addMark(b, '2학기 끝');
   const month = (ym) => {
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), first = d2n(ym + '-01');
     const last = d2n(n2d(d2n(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`) - 1));
@@ -2222,12 +2236,13 @@ function calInputBlock(days) {
       else {
         if (d.closure) { cls += d.closure.type === '공휴일' ? ' ci-hol' : ' ci-sch'; tip += ' · ' + (d.closure.name || d.closure.type); }
         else if (d.vac) { cls += d.vac.run ? ' ci-vacon' : ' ci-vac'; tip += ' · ' + (d.vac.name || '방학') + (d.vac.run ? ' (방과후 운영)' : ''); }
-        if (n === sem2) { cls += ' ci-sem2'; tip += ' · 2학기 시작'; }
+        if (n === sem2) cls += ' ci-sem2';
+        if (semMarks.has(n)) { cls += ' ci-mk'; tip += ' · ' + semMarks.get(n); }
         if (n === pickN) cls += ' ci-pick';
         if (n === selN) cls += ' ci-sel';
         if (!isNaN(pickN) && n > pickN && brush !== 'pick' && brush !== 'erase') cls += ' ci-after';
       }
-      cells += `<td class="${cls.trim()}" ${d ? `data-cday="${iso}"` : ''} title="${esc(tip)}">${n - first + 1}</td>`;
+      cells += `<td class="${cls.trim()}" ${d ? `data-cday="${iso}"` : ''} title="${esc(tip)}">${n - first + 1}${semMarks.has(n) ? `<span class="ci-lbl">${esc(semMarks.get(n).replace(/학기 /g, '학기\u00a0'))}</span>` : ''}</td>`;
       if (w === 6 && n < last) cells += '</tr><tr>';
     }
     return `<div class="ci-month"><div class="ci-mh">${m === 1 || ym === months[0] ? `<small>${y}</small> ` : ''}${m}월</div><table class="ci-t"><thead><tr><th class="ci-sun">일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="ci-sat">토</th></tr></thead><tbody><tr>${cells}</tr></tbody></table></div>`;
@@ -2241,6 +2256,7 @@ function calInputBlock(days) {
       <div class="ci-brushes">${CAL_BRUSHES.map(([k, l, t]) => `<button type="button" class="ci-brush ${t ? 'b-' + t : ''} ${brush === k ? 'on' : ''}" data-brush="${esc(k)}">${esc(l)}</button>`).join('')}</div>
       ${isRange ? `<input class="in sm ci-name" id="calName" value="${esc(CAL_NAME)}" placeholder="${brush === 'vac' ? '이름 (예: 여름방학)' : '이름 (예: 개교기념일)'}">` : ''}
     </div>
+    <div class="ci-sems">${[['1학기', a, s1e], ['2학기', sem2, b]].map(([t, x, y]) => `<span><b>${t}</b> ${!isNaN(x) && !isNaN(y) && x <= y ? `${fmtDate(n2d(x))} ~ ${fmtDate(n2d(y))}` : '<span class="muted">위에서 1학기 종료일·2학기 시작일을 입력하세요</span>'}</span>`).join('')}</div>
     <div class="ci-hint ${CAL_PICK ? 'on' : ''}">${hint}</div>
     <div class="ci-grid">${months.map(month).join('')}</div>
     <div class="ci-legend"><span><i class="ci-hol"></i>공휴일</span><span><i class="ci-sch"></i>학교 휴업일·미운영일</span><span><i class="ci-vac"></i>방학(방과후 미운영)</span><span><i class="ci-vacon"></i>방학(방과후 운영)</span><span><i class="ci-sem2"></i>2학기 시작</span></div>
