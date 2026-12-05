@@ -731,3 +731,9 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
 .ci-lbl.ci-l-q{color:#9a6a12}
 .ci-lbl.ci-l-prog{color:#2f6fb0}
 .ci-lg-txt b{font-weight:700;margin-right:6px} .ci-lg-txt .ci-l-sem{color:var(--acc)} .ci-lg-txt .ci-l-vac{color:#9a5b00} .ci-lg-txt .ci-l-hol{color:#c0392b} .ci-lg-txt .ci-l-sch{color:#6b4fa3} .ci-lg-txt .ci-l-q{color:#9a6a12} .ci-lg-txt .ci-l-prog{color:#2f6fb0}
+
+/* 2단계 제목 옆 학년도 수업일수 */
+.sd-badge{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;font-size:13px;color:var(--ink);background:var(--accbg);border:1px solid var(--acc);border-radius:8px;padding:3px 10px;cursor:help}
+.sd-badge b{font-size:16px;color:var(--acc)}
+.sd-badge small{font-size:11.5px;color:var(--ink2)}
+@media (max-width:560px){.sd-badge{flex-basis:100%}.card-h .yc-btn{order:5}}
