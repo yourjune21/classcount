@@ -648,3 +648,64 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
 .yc-half .yc-t th{font-size:12px}
 .yc-half .yc-t td{font-size:14px;height:31px}
 .yc-half .yc-ev{font-size:11.5px;min-height:34px}
+/* 2단계: 제목 옆 연간 달력 버튼 */
+.card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.card-h h2{margin:0}
+.yc-btn{height:42px;padding:0 18px;font-size:15px;font-weight:700;border-radius:10px;box-shadow:0 2px 8px rgba(36,94,73,.25)}
+.yc-btn:not([disabled]):hover{transform:translateY(-1px)}
+.cal-mode button{font-weight:600}
+/* 2단계: 달력으로 입력 */
+.ci-box{margin-top:12px}
+.ci-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:64px;z-index:5;background:var(--card,#fff);padding:8px 0}
+.ci-brushes{display:flex;flex-wrap:wrap;gap:6px}
+.ci-brush{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.ci-brush.b-hol{border-color:#f0b7b0;color:#c0392b}
+.ci-brush.b-sch{border-color:#d4c6ee;color:#6b4fa3}
+.ci-brush.b-vac{border-color:#f2d3a0;color:#9a5b00}
+.ci-brush.b-erase{border-style:dashed}
+.ci-brush.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.ci-brush.b-hol.on{background:#c0392b;border-color:#c0392b}
+.ci-brush.b-sch.on{background:#6b4fa3;border-color:#6b4fa3}
+.ci-brush.b-vac.on{background:#c47a00;border-color:#c47a00}
+.ci-name{width:220px}
+.ci-hint{font-size:13px;color:var(--ink2);background:#f6f5f0;border-radius:8px;padding:7px 10px;margin:4px 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ci-hint.on{background:#fff4df;color:#7a4a00}
+.ci-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.ci-month{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff}
+.ci-mh{font-weight:700;color:var(--acc);margin-bottom:4px}
+.ci-mh small{font-size:11px;color:var(--mute)}
+.ci-t{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed}
+.ci-t th{font-size:11px;color:var(--mute);font-weight:600}
+.ci-t td{text-align:center;font-size:13px;height:30px;border-radius:6px;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums}
+.ci-t td[data-cday]:hover{outline:2px solid var(--acc2);outline-offset:-2px}
+.ci-t .ci-sun{color:#c0392b} .ci-t .ci-sat{color:#2f6fb0}
+.ci-out{color:#ccc !important;cursor:default !important}
+.ci-hol{background:#fde3e1;color:#c0392b !important;font-weight:700}
+.ci-sch{background:#efe9f8;color:#6b4fa3 !important;font-weight:700}
+.ci-vac{background:#ffe9c7}
+.ci-vacon{background:#fff6e6;box-shadow:inset 0 -3px 0 #f2c27a}
+.ci-sem2{outline:2px solid var(--acc);outline-offset:-2px;font-weight:700}
+.ci-pick{background:#e0a33a !important;color:#fff !important;font-weight:700}
+.ci-after:hover{background:#ffe2b0}
+.ci-sel{box-shadow:0 0 0 2px #333 inset}
+.ci-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);margin-top:10px}
+.ci-legend span{display:inline-flex;align-items:center;gap:5px}
+.ci-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #ddd}
+.ci-legend i.ci-sem2{background:#fff}
+.ci-sel-panel{margin-top:12px;border:1.5px solid var(--acc);border-radius:10px;padding:10px 12px;background:#fbfdfb}
+.ci-sel-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ci-item{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.ci-item .in{width:auto}
+.ci-item > .in:first-child{flex:1;min-width:140px}
+.ci-item.hol{box-shadow:inset 3px 0 0 #c0392b;padding-left:8px}
+.ci-item.sch{box-shadow:inset 3px 0 0 #6b4fa3;padding-left:8px}
+.ci-item.vac{box-shadow:inset 3px 0 0 #c47a00;padding-left:8px}
+@media (max-width:640px){
+  .ci-tools{top:0}
+  .ci-grid{grid-template-columns:1fr}
+  .ci-t td{height:38px;font-size:15px}
+  .ci-name{width:100%}
+  .yc-btn{width:100%;justify-content:center}
+  .card-h .sp{display:none}
+}
+.ci-sel-panel{position:sticky;bottom:8px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.18);max-height:55vh;overflow:auto}

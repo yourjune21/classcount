@@ -658,6 +658,67 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
 .yc-half .yc-t th{font-size:12px}
 .yc-half .yc-t td{font-size:14px;height:31px}
 .yc-half .yc-ev{font-size:11.5px;min-height:34px}
+/* 2단계: 제목 옆 연간 달력 버튼 */
+.card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.card-h h2{margin:0}
+.yc-btn{height:42px;padding:0 18px;font-size:15px;font-weight:700;border-radius:10px;box-shadow:0 2px 8px rgba(36,94,73,.25)}
+.yc-btn:not([disabled]):hover{transform:translateY(-1px)}
+.cal-mode button{font-weight:600}
+/* 2단계: 달력으로 입력 */
+.ci-box{margin-top:12px}
+.ci-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:64px;z-index:5;background:var(--card,#fff);padding:8px 0}
+.ci-brushes{display:flex;flex-wrap:wrap;gap:6px}
+.ci-brush{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.ci-brush.b-hol{border-color:#f0b7b0;color:#c0392b}
+.ci-brush.b-sch{border-color:#d4c6ee;color:#6b4fa3}
+.ci-brush.b-vac{border-color:#f2d3a0;color:#9a5b00}
+.ci-brush.b-erase{border-style:dashed}
+.ci-brush.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.ci-brush.b-hol.on{background:#c0392b;border-color:#c0392b}
+.ci-brush.b-sch.on{background:#6b4fa3;border-color:#6b4fa3}
+.ci-brush.b-vac.on{background:#c47a00;border-color:#c47a00}
+.ci-name{width:220px}
+.ci-hint{font-size:13px;color:var(--ink2);background:#f6f5f0;border-radius:8px;padding:7px 10px;margin:4px 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ci-hint.on{background:#fff4df;color:#7a4a00}
+.ci-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.ci-month{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff}
+.ci-mh{font-weight:700;color:var(--acc);margin-bottom:4px}
+.ci-mh small{font-size:11px;color:var(--mute)}
+.ci-t{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed}
+.ci-t th{font-size:11px;color:var(--mute);font-weight:600}
+.ci-t td{text-align:center;font-size:13px;height:30px;border-radius:6px;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums}
+.ci-t td[data-cday]:hover{outline:2px solid var(--acc2);outline-offset:-2px}
+.ci-t .ci-sun{color:#c0392b} .ci-t .ci-sat{color:#2f6fb0}
+.ci-out{color:#ccc !important;cursor:default !important}
+.ci-hol{background:#fde3e1;color:#c0392b !important;font-weight:700}
+.ci-sch{background:#efe9f8;color:#6b4fa3 !important;font-weight:700}
+.ci-vac{background:#ffe9c7}
+.ci-vacon{background:#fff6e6;box-shadow:inset 0 -3px 0 #f2c27a}
+.ci-sem2{outline:2px solid var(--acc);outline-offset:-2px;font-weight:700}
+.ci-pick{background:#e0a33a !important;color:#fff !important;font-weight:700}
+.ci-after:hover{background:#ffe2b0}
+.ci-sel{box-shadow:0 0 0 2px #333 inset}
+.ci-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);margin-top:10px}
+.ci-legend span{display:inline-flex;align-items:center;gap:5px}
+.ci-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #ddd}
+.ci-legend i.ci-sem2{background:#fff}
+.ci-sel-panel{margin-top:12px;border:1.5px solid var(--acc);border-radius:10px;padding:10px 12px;background:#fbfdfb}
+.ci-sel-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ci-item{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.ci-item .in{width:auto}
+.ci-item > .in:first-child{flex:1;min-width:140px}
+.ci-item.hol{box-shadow:inset 3px 0 0 #c0392b;padding-left:8px}
+.ci-item.sch{box-shadow:inset 3px 0 0 #6b4fa3;padding-left:8px}
+.ci-item.vac{box-shadow:inset 3px 0 0 #c47a00;padding-left:8px}
+@media (max-width:640px){
+  .ci-tools{top:0}
+  .ci-grid{grid-template-columns:1fr}
+  .ci-t td{height:38px;font-size:15px}
+  .ci-name{width:100%}
+  .yc-btn{width:100%;justify-content:center}
+  .card-h .sp{display:none}
+}
+.ci-sel-panel{position:sticky;bottom:8px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.18);max-height:55vh;overflow:auto}
 
 </style>
 </head>
@@ -980,9 +1041,10 @@ if (typeof module !== 'undefined') module.exports = { weekOfMonth, week5On, grou
 <script>
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.19.1';
+const APP_VERSION = '1.20.0';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.20.0', '2026-12-05', '2단계 학사일정을 ‘목록으로 입력’과 ‘달력으로 입력’ 중에서 골라 입력(달력: 종류를 고르고 날짜를 눌러 휴업일·방학 넣기, 날짜를 누르면 그날 일정 고치기·지우기). ‘연간 달력 보기·인쇄’ 버튼을 제목 옆에 크게 표시'],
   ['1.19.1', '2026-12-05', '앱 이름 옆에 버전 표시, 상단 학년도를 색으로 강조. 연간 학사일정 인쇄에 ‘1쪽(연간) / 2쪽(학기별)’ 선택 추가(학기별은 2학기 시작일이 든 달부터 둘째 쪽, PDF도 2쪽)'],
   ['1.19.0', '2026-12-05', '2단계 학사일정에 ‘연간 달력 인쇄’: 학년도 전체(3월~2월)를 한 장짜리 달력으로 미리 보고 인쇄·PDF·JPG로 저장(공휴일·학교 휴업일·방학·2학기 시작·분기 시작 표시, 달마다 일정 목록). 화면 맨 아래에 기능 개선 및 오류 제보 메일 주소'],
   ['1.18.1', '2026-12-01', '분류별 운영 기간에 ‘방학 중 운영’(학사일정 따름/운영/미운영) 추가. 적용 순서: 프로그램 설정 → 분류 설정 → 2단계 방학별 설정'],
@@ -2115,7 +2177,7 @@ function renderStep2() {
       </div></div>`;
   };
   return `<div class="card">
-    <h2>2. 학사일정</h2>
+    <div class="card-h"><h2>2. 학사일정</h2><span class="sp"></span><button class="btn pri yc-btn" data-act="yearCal" ${stepDone(2) ? '' : 'disabled'} title="학사일정을 한 장(또는 학기별 두 장) 달력으로 미리 보고 인쇄·PDF·JPG로 저장">🖨 연간 달력 보기 · 인쇄</button></div>
     <p class="lead">학년도 기간과 2학기 시작일을 먼저 넣고, 학기별 휴업일과 아래 방학 일정을 입력하세요. 휴업일과 ‘방과후 미운영’ 방학에는 수업시수가 계산되지 않습니다. 날짜를 입력하면 해당 학기로 자동 분류됩니다.</p>
     <div class="grid g4">
       <div class="field"><label>학년도 시작일</label><input class="in ${bad('start')}" type="date" data-b="cal.start" value="${esc(c.start)}"></div>
@@ -2129,14 +2191,103 @@ function renderStep2() {
     <div class="toolbar" style="margin:12px 0 0">
       ${!c.start && S.info.year ? `<button class="btn sm" data-act="defaultYear">${S.info.year}.3.1. ~ ${Number(S.info.year) + 1}.2.말.로 채우기</button>` : ''}
       <button class="btn sm" data-act="autoHol" ${stepDone(2) ? '' : 'disabled'}>공휴일 자동 추가</button>
-      <button class="btn sm" data-act="yearCal" ${stepDone(2) ? '' : 'disabled'} title="학사일정을 한 장짜리 연간 달력으로 미리 보고 인쇄·PDF·JPG로 저장">🖨 연간 달력 인쇄</button>
       <span class="sp"></span>
-      <button class="btn sm ghost" data-act="semAll" data-v="1">모두 펼치기</button><button class="btn sm ghost" data-act="semAll" data-v="0">모두 접기</button>
+      <div class="seg cal-mode" data-seg="ui.calInput"><button class="${S.ui.calInput !== 'cal' ? 'on' : ''}" data-v="list">☰ 목록으로 입력</button><button class="${S.ui.calInput === 'cal' ? 'on' : ''}" data-v="cal">📅 달력으로 입력</button></div>
+      ${S.ui.calInput !== 'cal' ? '<button class="btn sm ghost" data-act="semAll" data-v="1">모두 펼치기</button><button class="btn sm ghost" data-act="semAll" data-v="0">모두 접기</button>' : ''}
     </div>
-    ${semBlock(1)}${semBlock(2)}${vacBlock()}
+    ${S.ui.calInput === 'cal' ? calInputBlock(days) : semBlock(1) + semBlock(2) + vacBlock()}
     <div class="help" style="margin-top:10px">공휴일 자동 추가는 우주항공청 월력요항(2026~2028년, 노동절·제헌절 포함)과 음력 환산 예정일(2029~2030년), 최고관리자가 추가한 공휴일(임시공휴일·선거일 등) 기준이며 주말과 겹친 날은 생략합니다. 재량휴업일·개교기념일 등은 학교 학사일정에 맞게 추가하세요.</div>
     ${navBar()}
   </div>`;
+}
+
+/* ---------- 2단계: 달력으로 입력 ---------- */
+// 붓(종류)을 고르고 날짜를 누르면 입력: 첫 번째 누른 날 = 시작, 두 번째 = 끝(하루면 같은 날 한 번 더)
+const CAL_BRUSHES = [['pick', '👆 날짜 보기·고치기', ''], ['재량휴업일', '재량휴업일', 'sch'], ['공휴일', '공휴일', 'hol'], ['방과후 미운영', '방과후 미운영', 'sch'], ['학교행사', '학교행사', 'sch'], ['기타', '기타 휴업', 'sch'], ['vac', '방학', 'vac'], ['erase', '🧽 지우기', 'erase']];
+let CAL_PICK = '', CAL_SEL = '', CAL_NAME = '';
+function calInputBlock(days) {
+  const c = S.cal, a = d2n(c.start), b = d2n(c.end);
+  if (isNaN(a) || isNaN(b) || b < a) return '<div class="empty">위에서 학년도 시작일·종료일을 먼저 입력하세요.</div>';
+  const brush = S.ui.calBrush || 'pick', byN = new Map(days.map((d) => [d.n, d]));
+  const sem2 = d2n(c.sem2Start), pickN = d2n(CAL_PICK), selN = d2n(CAL_SEL);
+  const months = []; for (let n = a; n <= b; n++) { const ym = n2d(n).slice(0, 7); if (!months.includes(ym)) months.push(ym); }
+  const month = (ym) => {
+    const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), first = d2n(ym + '-01');
+    const last = d2n(n2d(d2n(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`) - 1));
+    let cells = ''; for (let i = 0; i < dowOf(first); i++) cells += '<td></td>';
+    for (let n = first; n <= last; n++) {
+      const d = byN.get(n), w = dowOf(n), iso = n2d(n);
+      let cls = w === 0 ? 'ci-sun' : w === 6 ? 'ci-sat' : '', tip = fmtDate(iso);
+      if (!d) cls += ' ci-out';
+      else {
+        if (d.closure) { cls += d.closure.type === '공휴일' ? ' ci-hol' : ' ci-sch'; tip += ' · ' + (d.closure.name || d.closure.type); }
+        else if (d.vac) { cls += d.vac.run ? ' ci-vacon' : ' ci-vac'; tip += ' · ' + (d.vac.name || '방학') + (d.vac.run ? ' (방과후 운영)' : ''); }
+        if (n === sem2) { cls += ' ci-sem2'; tip += ' · 2학기 시작'; }
+        if (n === pickN) cls += ' ci-pick';
+        if (n === selN) cls += ' ci-sel';
+        if (!isNaN(pickN) && n > pickN && brush !== 'pick' && brush !== 'erase') cls += ' ci-after';
+      }
+      cells += `<td class="${cls.trim()}" ${d ? `data-cday="${iso}"` : ''} title="${esc(tip)}">${n - first + 1}</td>`;
+      if (w === 6 && n < last) cells += '</tr><tr>';
+    }
+    return `<div class="ci-month"><div class="ci-mh">${m === 1 || ym === months[0] ? `<small>${y}</small> ` : ''}${m}월</div><table class="ci-t"><thead><tr><th class="ci-sun">일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="ci-sat">토</th></tr></thead><tbody><tr>${cells}</tr></tbody></table></div>`;
+  };
+  const isRange = brush !== 'pick' && brush !== 'erase';
+  const hint = RO ? '읽기 전용입니다.' : brush === 'pick' ? '날짜를 누르면 그날의 휴업일·방학을 아래에서 고치거나 지울 수 있습니다.' : brush === 'erase' ? '지울 날짜를 누르세요. 그날이 들어 있는 휴업일·방학이 통째로 지워집니다.'
+    : CAL_PICK ? `<b>${fmtDate(CAL_PICK)}</b>부터 — 끝나는 날을 누르세요. 하루만이면 같은 날을 한 번 더 누르세요. <button class="btn sm ghost" data-act="calPickCancel">취소</button>`
+    : `<b>${esc(CAL_BRUSHES.find((x) => x[0] === brush)[1])}</b>: 시작하는 날을 누르세요.`;
+  return `<div class="ci-box">
+    <div class="ci-tools">
+      <div class="ci-brushes">${CAL_BRUSHES.map(([k, l, t]) => `<button type="button" class="ci-brush ${t ? 'b-' + t : ''} ${brush === k ? 'on' : ''}" data-brush="${esc(k)}">${esc(l)}</button>`).join('')}</div>
+      ${isRange ? `<input class="in sm ci-name" id="calName" value="${esc(CAL_NAME)}" placeholder="${brush === 'vac' ? '이름 (예: 여름방학)' : '이름 (예: 개교기념일)'}">` : ''}
+    </div>
+    <div class="ci-hint ${CAL_PICK ? 'on' : ''}">${hint}</div>
+    <div class="ci-grid">${months.map(month).join('')}</div>
+    <div class="ci-legend"><span><i class="ci-hol"></i>공휴일</span><span><i class="ci-sch"></i>학교 휴업일·미운영일</span><span><i class="ci-vac"></i>방학(방과후 미운영)</span><span><i class="ci-vacon"></i>방학(방과후 운영)</span><span><i class="ci-sem2"></i>2학기 시작</span></div>
+    ${calSelPanel()}
+  </div>`;
+}
+// 선택한 날짜의 일정 고치기
+function calSelPanel() {
+  if (!CAL_SEL) return '';
+  const n = d2n(CAL_SEL), c = S.cal, hit = (x) => { const a = d2n(x.start), b = isNaN(d2n(x.end)) ? a : d2n(x.end); return !isNaN(a) && n >= a && n <= b; };
+  const cls = c.closures.map((h, idx) => ({ h, idx })).filter((x) => hit(x.h)), vacs = c.vacations.map((v, idx) => ({ v, idx })).filter((x) => hit(x.v));
+  const rows = cls.map(({ h, idx }) => `<div class="ci-item ${h.type === '공휴일' ? 'hol' : 'sch'}">
+      <input class="in sm" data-b="cal.closures.${idx}.name" value="${esc(h.name)}" placeholder="이름">
+      <select class="in sm" data-b="cal.closures.${idx}.type">${CLOSURE_TYPES.map((t) => `<option ${h.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <input class="in sm" type="date" data-b="cal.closures.${idx}.start" value="${esc(h.start)}"><span class="muted">~</span><input class="in sm" type="date" data-b="cal.closures.${idx}.end" value="${esc(h.end)}">
+      <button class="btn sm icon ghost danger" data-del="cal.closures.${idx}" title="삭제">✕</button></div>`).concat(vacs.map(({ v, idx }) => `<div class="ci-item vac">
+      <input class="in sm" data-b="cal.vacations.${idx}.name" value="${esc(v.name)}" placeholder="방학 이름">
+      <label class="chk"><input type="checkbox" data-b="cal.vacations.${idx}.run" ${v.run ? 'checked' : ''}> 방과후 운영</label>
+      <input class="in sm" type="date" data-b="cal.vacations.${idx}.start" value="${esc(v.start)}"><span class="muted">~</span><input class="in sm" type="date" data-b="cal.vacations.${idx}.end" value="${esc(v.end)}">
+      <button class="btn sm icon ghost danger" data-del="cal.vacations.${idx}" title="삭제">✕</button></div>`)).join('');
+  return `<div class="ci-sel-panel"><div class="ci-sel-h"><b>${fmtDate(CAL_SEL)}</b><span class="sp"></span><button class="btn sm ghost" data-act="calSelClose">닫기</button></div>
+    ${rows || '<div class="muted" style="padding:6px 2px">이날은 휴업일·방학이 없습니다. 위에서 종류를 고르고 날짜를 누르면 넣을 수 있습니다.</div>'}</div>`;
+}
+function calDayClick(iso) {
+  if (RO) return toast('읽기 전용입니다.');
+  const brush = S.ui.calBrush || 'pick', c = S.cal, n = d2n(iso);
+  const covers = (x) => { const a = d2n(x.start), b = isNaN(d2n(x.end)) ? a : d2n(x.end); return !isNaN(a) && n >= a && n <= b; };
+  if (brush === 'pick') { CAL_SEL = CAL_SEL === iso ? '' : iso; CAL_PICK = ''; return rerenderSoft(); }
+  if (brush === 'erase') {
+    const ci = c.closures.filter(covers), vi = c.vacations.filter(covers);
+    if (!ci.length && !vi.length) return toast('이날은 지울 휴업일·방학이 없습니다.');
+    c.closures = c.closures.filter((x) => !covers(x)); c.vacations = c.vacations.filter((x) => !covers(x));
+    save(); rerenderSoft(); return toast(`${[...ci.map((x) => x.name || x.type), ...vi.map((x) => x.name || '방학')].join(', ')}을(를) 지웠습니다.`);
+  }
+  if (!CAL_PICK) { CAL_PICK = iso; CAL_SEL = ''; return rerenderSoft(); }
+  let s = CAL_PICK, e = iso; if (d2n(e) < d2n(s)) [s, e] = [e, s];
+  CAL_PICK = '';
+  const name = String(CAL_NAME || '').trim();
+  if (brush === 'vac') {
+    c.vacations.push({ id: uid(), sem: semOfDate(s) || 1, name: name || (Number(s.slice(5, 7)) >= 6 && Number(s.slice(5, 7)) <= 8 ? '여름방학' : Number(s.slice(5, 7)) <= 2 || Number(s.slice(5, 7)) === 12 ? '겨울방학' : '방학'), start: s, end: e, run: true });
+    c.vacations.sort((p, q) => ((p.start || '9') < (q.start || '9') ? -1 : 1));
+  } else {
+    c.closures.push({ id: uid(), sem: semOfDate(s) || 1, start: s, end: e === s ? '' : e, name: name || (brush === '공휴일' ? '공휴일' : brush), type: brush });
+    c.closures.sort((p, q) => (p.start < q.start ? -1 : 1));
+  }
+  CAL_SEL = s; save(); rerenderSoft();
+  toast(`${s === e ? fmtDate(s) : fmtDate(s) + ' ~ ' + fmtDate(e)} ${brush === 'vac' ? '방학' : brush}을(를) 넣었습니다. 아래에서 이름을 고칠 수 있습니다.`);
 }
 
 /* ---------- STEP 3 ---------- */
@@ -3247,6 +3398,7 @@ function setPath(p, val) { const ks = p.split('.'); const last = ks.pop(); ks.re
 function onInput(e) {
   if (e.target.id === 'allowCreate') { if (e.type === 'change') setAllowCreate(e.target.checked); return; }
   if (e.target.id === 'yearSel') { if (e.type === 'change') switchYear(e.target.value); return; }
+  if (e.target.id === 'calName') { CAL_NAME = e.target.value; return; }
   if (e.target.id === 'dFind') { UI_DFIND = e.target.value; const pos = e.target.selectionStart; rerenderSoft(); const n = $('#dFind'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } return; }
   if (e.target.matches('[data-dmove]')) {
     if (e.type !== 'change' || RO) return;
@@ -3357,6 +3509,8 @@ function onClick(e) {
     else if (d.aview) adminView(d.aview); else if (d.areset) adminReset(d.areset); else if (d.adel) adminDelete(d.adel);
     return;
   }
+  const calCell = e.target.closest('[data-cday]');
+  if (calCell && MODE === 'app') { calDayClick(calCell.dataset.cday); return; }
   const cd = e.target.closest('[data-cd]');
   if (cd) { if (RO) return toast('읽기 전용 보기입니다.'); chgToggle(cd.dataset.cd); return; }
   const chgBtn = e.target.closest('[data-addchg],[data-delchg],[data-chgnav],[data-pickchg],[data-gochg]');
@@ -3391,6 +3545,9 @@ function onClick(e) {
     else delete S.ui.sort[id];
     save(); rerenderSoft(); return;
   }
+
+  const br = e.target.closest('[data-brush]');
+  if (br && MODE === 'app') { S.ui.calBrush = br.dataset.brush; CAL_PICK = ''; rerenderSoft(); return; }
   const de = e.target.closest('[data-dedit]');
   if (de && MODE === 'app' && !e.target.closest('.handle')) {
     if (RO && de.dataset.dedit) return toast('읽기 전용 보기입니다.');
@@ -3622,6 +3779,8 @@ const ACTIONS = {
   printSheet() { confirmSheetModal(false); },
   statPreview() { statPreview(); },
   yearCal() { yearCalendarPreview(); },
+  calPickCancel() { CAL_PICK = ''; rerenderSoft(); },
+  calSelClose() { CAL_SEL = ''; rerenderSoft(); },
   printSheetT() { confirmSheetModal(true); },
   backupList() { backupModal(); },
   holidayAdmin() { holidayAdminModal(); },
