@@ -6,7 +6,7 @@
 <title>ClassCount · 방과후학교 수업시수 계산기</title>
 <meta name="description" content="ClassCount — 학사일정 기반 방과후학교 강사별·분기별 수업시수 계산기">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /*CSS*/
 </style>
@@ -40,8 +40,9 @@
     </div>
   </div>
 </header>
-<div class="wrap">
-  <nav class="steps" id="steps"></nav>
+<div class="wrap" id="wrap">
+  <nav class="steps" id="steps" aria-label="입력 단계"></nav>
+  <aside class="rcpt" id="rcpt" aria-label="계산서"></aside>
   <main id="main"></main>
   
 </div>

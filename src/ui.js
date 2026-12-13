@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.20.8';
+const APP_VERSION = '1.21.0';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.21.0', '2026-12-13', '새 디자인(결재판): 파란색·회색 화면, 왼쪽 세로 단계 목록(입력 요약 표시), 어느 단계에서든 보이는 계산서(총 수업시수·휴강·보강·수업료)'],
   ['1.20.8', '2026-12-05', '설날·추석처럼 이어지는 공휴일(대체공휴일 포함)을 하루씩 나누지 않고 ‘시작일~종료일’ 한 줄로 입력(공휴일 자동 추가·새 학년도 전환). 이미 하루씩 들어 있던 공휴일도 자동으로 묶음'],
   ['1.20.7', '2026-12-05', '3단계 분류별 운영 기간 표: 가로 스크롤 없이 한 화면에 들어오도록 분류명·적용 기간을 줄바꿈하고 칸 너비 조정'],
   ['1.20.6', '2026-12-05', '연간 달력 인쇄에 학년도 시작일·종료일 표시(날짜 테두리 강조 + 그달 일정 목록에 ‘학년도 시작/끝’)'],
@@ -1080,17 +1081,66 @@ function render() {
   if (MODE !== 'app') {
     $('#subTitle').textContent = MODE === 'admin' ? '최고관리자 · 전체 학교 관리' : MODE === 'teacher' ? '강사용 수업 조회' : '학사일정 기반 강사별·분기별 수업시수 계산';
     $('#steps').innerHTML = ''; $('#steps').style.display = 'none';
+    $('#wrap').classList.remove('has-rail'); $('#rcpt').innerHTML = '';
     $('#main').innerHTML = MODE === 'admin' ? renderAdmin() : MODE === 'teacher' ? renderTeacher() : renderGate();
     updateSaveUI(); return;
   }
   $('#steps').style.display = '';
+  $('#wrap').classList.add('has-rail');
   setSubTitle();
+  const subs = stepSubs();
   $('#steps').innerHTML = STEP_META.map((m, i) => {
     const n = i + 1, done = stepDone(n) && S.step !== n;
-    return `<button class="step ${S.step === n ? 'on' : ''} ${done ? 'done' : ''}" data-step="${n}"><span class="n">${done ? '✓' : n}</span><span class="t">${m[0]}<small>${m[1]}</small></span></button>`;
+    return `<button class="step ${S.step === n ? 'on' : ''} ${done ? 'done' : ''}" data-step="${n}"${S.step === n ? ' aria-current="step"' : ''}><span class="n">${done ? '✓' : n}</span><span class="t">${m[0]}<small>${esc(subs[i] || m[1])}</small></span></button>`;
   }).join('');
+  $('#rcpt').innerHTML = renderReceipt();
   $('#main').innerHTML = (LINK_MODE === 'view' && !VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>보기 전용 링크</b>로 열었습니다 · 입력 내용과 통계를 볼 수 있지만 고칠 수는 없습니다. 엑셀 저장·인쇄는 할 수 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="logout">나가기</button></div>` : '') + (DEMO ? `<div class="alert info ro-banner"><div><b>체험 모드</b> · 예시 학교 자료입니다. 마음대로 바꿔 봐도 되며, 바꾼 내용은 어디에도 저장되지 않습니다.</div><span class="sp"></span><button class="btn sm" data-act="toGate">체험 끝내기</button></div>` : '') + (VIEW_YEAR ? `<div class="alert warn ro-banner"><div><b>${esc(VIEW_YEAR)}학년도 (${Number(VIEW_YEAR) > Number(curYear()) ? '보관된 다음' : '지난'} 학년도) · 조회 전용</b> · 보관된 자료라 고칠 수 없습니다. 통계 확인과 엑셀 저장은 할 수 있습니다.</div><span class="sp"></span>${!ADMIN_VIEW ? `<button class="btn sm" data-act="makeCurrentYear">이 학년도를 현재 학년도로 바꾸기</button>` : ''}<button class="btn sm" data-act="backCurrentYear">현재 학년도(${esc(curYear())})로 돌아가기</button></div>` : '') + (ADMIN_VIEW ? `<div class="alert warn ro-banner"><div><b>최고관리자 보기 모드</b> · ${esc(S.info.school || CUR)} (${esc(CUR)})의 입력 내용을 읽기 전용으로 보고 있습니다.</div><span class="sp"></span><button class="btn sm" data-act="backAdmin">← 학교 목록</button></div>` : '') + [null, renderStep1, renderStep2, renderStep3, renderStep4, renderChanges, renderStep5][S.step]();
   updateSaveUI();
+}
+// 단계 목록 아래 작은 글씨: 입력한 내용 요약 (없으면 단계 설명)
+function stepSubs() {
+  const out = [];
+  try {
+    out[0] = S.info.school ? [S.info.school, yearLabel()].filter(Boolean).join(' ') : '';
+    const c = S.cal;
+    if (!isNaN(d2n(c.start)) && !isNaN(d2n(c.end))) out[1] = `수업일수 ${schoolDayCount(buildCalendar(S)).all}일`;
+    const gq = S.groups.filter((g) => S.depts.some((d) => d.group === g.id)).length;
+    if (S.quarters.length) out[2] = `분기 ${S.quarters.length}개${gq ? ` · 분류 ${gq}개` : ''}`;
+    const nd = S.depts.filter((d) => d.name).length;
+    if (nd) out[3] = `프로그램 ${nd}개`;
+    const nc = S.depts.reduce((a, d) => a + (d.cancels || []).filter((x) => x && x.d).length, 0), nm = S.depts.reduce((a, d) => a + (d.makeups || []).filter((x) => x && x.d).length, 0);
+    if (nc || nm) out[4] = `휴강 ${nc} · 보강 ${nm}`;
+    if (stepDone(2) && stepDone(3) && nd) out[5] = `${scopeName()} 집계 보기`;
+  } catch (e) { /* 요약은 보조 정보라 실패해도 화면은 그대로 */ }
+  return out;
+}
+// 오른쪽 계산서: 어느 단계에서 고치든 지금까지 입력으로 계산한 결과를 늘 보여 줌
+function renderReceipt() {
+  const scope = scopeName(), segScope = `<div class="seg" data-seg="ui.scope">${['1학기', '2학기', '연간'].map((x) => `<button class="${scope === x ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>`;
+  const head = `<div class="rc-h"><b>계산서</b>${segScope}</div>`;
+  if (!(stepDone(2) && stepDone(3)) || !S.depts.some((d) => d.name)) {
+    const need = !stepDone(2) ? '2단계 학사일정' : !stepDone(3) ? '3단계 운영 기간' : '4단계 부서·강사';
+    return head + `<div class="rc-empty">${need}을(를) 입력하면 여기서 수업시수가 바로 계산됩니다.</div>`;
+  }
+  let st; try { st = computeStats(S, scope); } catch (e) { return head + '<div class="rc-empty">입력 내용을 확인하는 중입니다.</div>'; }
+  const inSc = (iso) => scope === '연간' || semOfDate(iso) === (scope === '1학기' ? 1 : 2);
+  let nc = 0, nm = 0;
+  S.depts.forEach((d) => { (d.cancels || []).forEach((x) => x && x.d && inSc(x.d) && nc++); (d.makeups || []).forEach((x) => x && x.d && inSc(x.d) && nm++); });
+  const cnt = st.depts.reduce((a, r) => a + r.count, 0), per = st.depts.reduce((a, r) => a + r.periods, 0), fee = st.depts.reduce((a, r) => a + r.fee, 0);
+  const teachers = st.teachers.filter((t) => t.teacher !== '(강사 미입력)').length;
+  return head + `<div class="rc-body">
+    <dl class="rc-l">
+      <div><dt>프로그램</dt><dd>${st.depts.length}개</dd></div>
+      <div><dt>강사</dt><dd>${teachers}명</dd></div>
+      <div><dt>휴강</dt><dd>− ${fmt(nc)}회</dd></div>
+      <div><dt>보강</dt><dd>+ ${fmt(nm)}회</dd></div>
+      <div><dt>수업 횟수</dt><dd>${fmt(cnt)}회</dd></div>
+    </dl>
+    <div class="rc-total"><span>총 수업시수</span><b>${fmt(per)}</b><small>차시</small></div>
+    ${fee > 0 ? `<div class="rc-fee">수업료 합계 <b>${fmt(fee)}원</b></div>` : ''}
+    <p class="rc-note">어느 단계에서 고치든 바로 다시 계산됩니다.</p>
+    <div class="rc-act no-print">${S.step !== 6 ? '<button class="btn sm pri" data-go="6">통계 자세히 보기</button>' : ''}<button class="btn sm" data-act="printSheet">수업 확인서 인쇄</button></div>
+  </div>`;
 }
 const navBar = (nextLabel = '다음 단계') => `<div class="nav no-print">${S.step > 1 ? `<button class="btn" data-go="${S.step - 1}">← 이전</button>` : '<span></span>'}${S.step < LAST_STEP ? `<button class="btn pri" data-go="${S.step + 1}">${nextLabel} →</button>` : ''}</div>`;
 
