@@ -821,3 +821,17 @@ body.pv-print .pv-page + .pv-page{margin-top:0;padding-top:0;border-top:0;break-
   .rc-total b{font-size:22px}
 }
 @media print{.rcpt{display:none !important}}
+/* 분기 달력 (3단계) */
+.sub-sec-h .qc-btn{height:38px;font-size:14px;padding:0 14px;align-self:center}
+.sub-sec-h .qc-btn + .help{flex-basis:100%}
+.qc-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:2px 0 10px}
+.qc-q{border:1.5px solid;border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;line-height:1.35}
+.qc-q b{font-size:14px}
+.qc-q span{font-size:12px;color:#1b2733;font-variant-numeric:tabular-nums}
+.qc-q small{font-size:11px;color:#3c4a58}
+.qc .yc-t td{color:#9aa3ad}
+.qc .yc-t td[style]{color:inherit}
+.qc.yc-year .yc-t td{height:17px}
+.qc.yc-half .qc-q b{font-size:16px}
+.qc.yc-half .qc-q span{font-size:14px}
+@media print{.qc .yc-t td,.qc-q{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

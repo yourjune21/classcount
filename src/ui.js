@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.21.0';
+const APP_VERSION = '1.22.0';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.22.0', '2026-12-17', '3단계 ‘방과후학교 분기’에 분기 달력 인쇄 추가: 분기마다 다른 색으로 칠한 1년 달력(분기별 시작~끝·운영일 수, 분기 중 쉬는 날은 빗금), 1쪽(연간)·2쪽(학기별), 인쇄·PDF·JPG 저장'],
   ['1.21.0', '2026-12-13', '새 디자인(결재판): 파란색·회색 화면, 왼쪽 세로 단계 목록(입력 요약 표시), 어느 단계에서든 보이는 계산서(총 수업시수·휴강·보강·수업료)'],
   ['1.20.8', '2026-12-05', '설날·추석처럼 이어지는 공휴일(대체공휴일 포함)을 하루씩 나누지 않고 ‘시작일~종료일’ 한 줄로 입력(공휴일 자동 추가·새 학년도 전환). 이미 하루씩 들어 있던 공휴일도 자동으로 묶음'],
   ['1.20.7', '2026-12-05', '3단계 분류별 운영 기간 표: 가로 스크롤 없이 한 화면에 들어오도록 분류명·적용 기간을 줄바꿈하고 칸 너비 조정'],
@@ -1414,7 +1415,7 @@ function renderStep3() {
     <h2>3. 프로그램 운영 기간</h2>
     <p class="lead">프로그램 분류마다 운영 기간을 정하고, 아래에서 방과후학교 분기를 입력하세요. 분류의 운영 기간을 비워 두면 방과후학교 분기 기간을 그대로 따릅니다.</p>
     ${groupPeriodBox(days)}
-    <div class="sub-sec-h"><h3>방과후학교 분기</h3><span class="help" style="margin:0">분기별 운영 시작일과 종료일입니다. 분기 기간 밖의 날(신청 기간, 학년말 정비 기간 등)은 계산에서 빠집니다(운영 기간을 따로 정한 분류는 제외).</span></div>
+    <div class="sub-sec-h"><h3>방과후학교 분기</h3><button class="btn pri yc-btn qc-btn" data-act="quarterCal" ${S.quarters.some((q) => q.start && q.end) && stepDone(2) ? '' : 'disabled'} title="분기마다 다른 색으로 칠한 1년 달력을 미리 보고 인쇄·PDF·JPG로 저장">🖨 분기 달력 보기 · 인쇄</button><span class="help" style="margin:0">분기별 운영 시작일과 종료일입니다. 분기 기간 밖의 날(신청 기간, 학년말 정비 기간 등)은 계산에서 빠집니다(운영 기간을 따로 정한 분류는 제외).</span></div>
     ${week5Box(days)}
     <div class="sec-h"><span class="sp"></span><button class="btn sm" data-act="autoQuarters" ${stepDone(2) ? '' : 'disabled'}>기본 4분기 자동 생성</button><button class="btn sm" data-act="addQuarter">+ 분기 추가</button></div>
     <div class="tbl-wrap"><table class="t edit m-q"><thead><tr><th style="width:18%">분기명</th><th>시작일</th><th>종료일</th><th class="r">월</th><th class="r">화</th><th class="r">수</th><th class="r">목</th><th class="r">금</th><th class="r">운영 가능일</th><th></th></tr></thead><tbody>
@@ -2407,7 +2408,10 @@ async function pvPdf() {
 }
 
 /* ================= 연간 학사일정 달력 (한 장 인쇄) ================= */
-function yearCalendarHtml(mode = 'year') {
+// 분기 달력 색 (6개까지, 그 뒤는 되풀이): [바탕, 글자·테두리]
+const Q_COLORS = [['#d9e8ff', '#1d4f99'], ['#d7f0df', '#1c6b3a'], ['#ffe5bf', '#8a4b00'], ['#efdcf9', '#6a2f96'], ['#ffdbe4', '#9c2450'], ['#d4f0f0', '#11605f']];
+function yearCalendarHtml(mode = 'year', kind = 'cal') {
+  if (kind === 'q') return quarterCalendarHtml(mode);
   const c = S.cal, a = d2n(c.start), b = d2n(c.end);
   if (isNaN(a) || isNaN(b) || b < a) return '';
   const days = buildCalendar(S), byN = new Map(days.map((d) => [d.n, d]));
@@ -2461,16 +2465,66 @@ function yearCalendarHtml(mode = 'year') {
   const s2 = !isNaN(sem2) ? c.sem2Start : m2[0] + '-01';
   return page(`${yt}1학기 학사일정`, `${fmtDate(c.start)} ~ ${fmtDate(e1)}`, m1, 'yc-half') + page(`${yt}2학기 학사일정`, `${fmtDate(s2)} ~ ${fmtDate(c.end)}`, m2, 'yc-half');
 }
-function yearCalendarPreview() {
+// 3단계 분기 나눔을 1년 달력에 분기별 색으로 표시 (분기마다 시작~끝, 운영일 수)
+function quarterCalendarHtml(mode = 'year') {
+  const c = S.cal, a = d2n(c.start), b = d2n(c.end);
+  if (isNaN(a) || isNaN(b) || b < a) return '';
+  const days = buildCalendar(S), byN = new Map(days.map((d) => [d.n, d]));
+  const qs = S.quarters.map((q, i) => ({ q, i, s: d2n(q.start), e: d2n(q.end), col: Q_COLORS[i % Q_COLORS.length] })).filter((x) => !isNaN(x.s) && !isNaN(x.e) && x.e >= x.s);
+  const qOf = (n) => qs.find((x) => n >= x.s && n <= x.e);
+  const runDay = (d) => d && d.dow > 0 && d.dow < 6 && !d.closure && (!d.vac || d.vac.run);
+  qs.forEach((x) => { let k = 0; for (let n = x.s; n <= x.e; n++) if (runDay(byN.get(n))) k++; x.days = k; });
+  const md = (n) => { const iso = n2d(n); return `${Number(iso.slice(5, 7))}.${Number(iso.slice(8, 10))}.`; };
+  const months = []; for (let n = a; n <= b; n++) { const ym = n2d(n).slice(0, 7); if (!months.includes(ym)) months.push(ym); }
+  const monthHtml = (ym) => {
+    const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), first = d2n(ym + '-01'), last = d2n(n2d(d2n((m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0') + '-01') - 1));
+    let cells = ''; for (let i = 0; i < dowOf(first); i++) cells += '<td></td>';
+    for (let n = first; n <= last; n++) {
+      const d = byN.get(n), w = dowOf(n), x = qOf(n); let cls = w === 0 ? 'yc-sun' : w === 6 ? 'yc-sat' : '', st = '', tip = '';
+      if (!d) cls += ' yc-out';
+      else if (x) {
+        const on = runDay(d);
+        st = on ? `background:${x.col[0]};color:${x.col[1]}` : `background:repeating-linear-gradient(135deg,${x.col[0]} 0 3px,#fff 3px 6px);color:#9aa3ad`;
+        if (n === x.s || n === x.e) { cls += ' yc-qb'; st += `;outline:2px solid ${x.col[1]};outline-offset:-2px;font-weight:700`; }
+        tip = (x.q.name || '분기') + (on ? '' : d.closure ? ' · ' + (d.closure.name || d.closure.type) : d.vac ? ' · 방학(미운영)' : '');
+      } else if (d.closure && d.closure.type === '공휴일') cls += ' yc-hol';
+      cells += `<td class="${cls.trim()}"${st ? ` style="${st}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${n - first + 1}</td>`;
+      if (w === 6 && n < last) cells += '</tr><tr>';
+    }
+    const ev = [];
+    qs.forEach((x) => { if (n2d(x.s).startsWith(ym)) ev.push(`<span style="color:${x.col[1]};font-weight:700">${md(x.s)} ${esc(x.q.name || '분기')} 시작</span>`); if (n2d(x.e).startsWith(ym)) ev.push(`<span style="color:${x.col[1]};font-weight:700">${md(x.e)} ${esc(x.q.name || '분기')} 끝</span>`); });
+    c.closures.filter((h) => (h.start || '').startsWith(ym) && qOf(d2n(h.start))).forEach((h) => ev.push(`<span class="${h.type === '공휴일' ? 'yc-t-hol' : 'yc-t-sch'}">${md(d2n(h.start))}${h.end && h.end !== h.start ? '~' + md(d2n(h.end)) : ''} ${esc(h.name || h.type)}</span>`));
+    return `<div class="yc-month"><div class="yc-mh">${y !== Number(months[0].slice(0, 4)) || m === Number(months[0].slice(5, 7)) ? `<small>${y}</small> ` : ''}${m}월</div>
+      <table class="yc-t"><thead><tr><th class="yc-sun">일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="yc-sat">토</th></tr></thead><tbody><tr>${cells}</tr></tbody></table>
+      <div class="yc-ev">${ev.join('') || '<span class="muted">–</span>'}</div></div>`;
+  };
+  const qList = (list) => qs.filter((x) => list.some((ym) => n2d(x.s).startsWith(ym) || n2d(x.e).startsWith(ym) || (n2d(x.s).slice(0, 7) < ym && n2d(x.e).slice(0, 7) > ym)));
+  const summary = (list) => `<div class="qc-sum">${qList(list).map((x) => `<div class="qc-q" style="background:${x.col[0]};border-color:${x.col[1]}"><b style="color:${x.col[1]}">${esc(x.q.name || '분기')}</b><span>${fmtDate(n2d(x.s))} ~ ${fmtDate(n2d(x.e))}</span><small>운영일 ${x.days}일</small></div>`).join('') || '<span class="muted">3단계에서 분기 시작일·종료일을 입력하세요.</span>'}</div>`;
+  const legend = `<div class="yc-legend"><span><i style="background:${Q_COLORS[0][0]}"></i>분기 운영일</span><span><i style="background:repeating-linear-gradient(135deg,${Q_COLORS[0][0]} 0 3px,#fff 3px 6px)"></i>분기 중 쉬는 날(주말·휴업·방학)</span><span><i style="outline:2px solid ${Q_COLORS[0][1]};outline-offset:-2px;background:#fff"></i>분기 시작·끝</span><span><i class="yc-hol"></i>분기 밖 공휴일</span></div>`;
+  const page = (title, range, list, cls) => `<div class="pv-page yc qc ${cls}"><div class="pv-head"><div><h2>${esc(title)}</h2><div class="pv-sub">${esc([S.info.school, range].filter(Boolean).join(' · '))}</div></div>${legend}</div>
+    ${summary(list)}<div class="yc-grid">${list.map(monthHtml).join('')}</div>
+    <div class="yc-foot">운영일 = 분기 안의 평일 중 공휴일·휴업일·방과후 미운영일과 방과후를 운영하지 않는 방학을 뺀 날 · 출력일 ${esc(new Date().toLocaleDateString('ko-KR'))} · ClassCount</div></div>`;
+  const yt = S.info.year ? S.info.year + '학년도 ' : '';
+  if (mode !== 'sem') return page(`${yt}방과후학교 분기 달력`, `${fmtDate(c.start)} ~ ${fmtDate(c.end)}`, months, 'yc-year');
+  const sem2 = d2n(c.sem2Start);
+  let k = !isNaN(sem2) ? months.indexOf(c.sem2Start.slice(0, 7)) : -1;
+  if (k >= 0 && Number(c.sem2Start.slice(8, 10)) > 15) k += 1;
+  if (k <= 0 || k >= months.length) k = Math.ceil(months.length / 2);
+  const m1 = months.slice(0, k), m2 = months.slice(k);
+  return page(`${yt}방과후학교 분기 달력 (1학기)`, `${m1[0].replace('-', '. ')}. ~ ${m1[m1.length - 1].replace('-', '. ')}.`, m1, 'yc-half') + page(`${yt}방과후학교 분기 달력 (2학기)`, `${m2[0].replace('-', '. ')}. ~ ${m2[m2.length - 1].replace('-', '. ')}.`, m2, 'yc-half');
+}
+function yearCalendarPreview(kind) {
+  if (kind) PV.ycKind = kind;
+  const K = PV.ycKind || 'cal', base = (m) => (K === 'q' ? (m === 'sem' ? '학기별분기달력' : '분기달력') : (m === 'sem' ? '학기별학사일정' : '연간학사일정'));
   const mode = PV.ycMode || 'year';
-  const html = yearCalendarHtml(mode);
+  const html = yearCalendarHtml(mode, K);
   if (!html) return toast('2단계에서 학년도 시작일·종료일을 먼저 입력하세요.');
-  openPreview(html, { fitPage: true, orient: 'landscape', base: mode === 'sem' ? '학기별학사일정' : '연간학사일정', extra: {
+  openPreview(html, { fitPage: true, orient: 'landscape', base: base(mode), extra: {
     html: `<div class="seg" id="pvYc"><button data-m="year" class="${mode === 'year' ? 'on' : ''}" title="학년도 전체를 한 장에">1쪽 (연간)</button><button data-m="sem" class="${mode === 'sem' ? 'on' : ''}" title="1학기·2학기를 한 장씩">2쪽 (학기별)</button></div>`,
     bind: (ov) => ov.querySelectorAll('#pvYc [data-m]').forEach((b) => (b.onclick = () => {
-      PV.ycMode = b.dataset.m; PV.base = PV.ycMode === 'sem' ? '학기별학사일정' : '연간학사일정';
+      PV.ycMode = b.dataset.m; PV.base = base(PV.ycMode);
       ov.querySelectorAll('#pvYc button').forEach((x) => x.classList.toggle('on', x === b));
-      $('#pvContent').innerHTML = yearCalendarHtml(PV.ycMode); PV.relayout();
+      $('#pvContent').innerHTML = yearCalendarHtml(PV.ycMode, K); PV.relayout();
     })),
   } });
 }
@@ -2582,7 +2636,7 @@ function rerenderKeepFocus() {
 }
 function rerenderSoft() { const sy = window.scrollY; render(); window.scrollTo(0, sy); }
 
-const RO_ACTS = new Set(['yearCal', 'makeCurrentYear', 'statPreview', 'printSheet', 'printSheetT', 'saveNow', 'asOfToday', 'changelog', 'backCurrentYear', 'shareList', 'adminLogin', 'adminLogout', 'copyTable', 'copyDates', 'exportXlsx', 'backup', 'semAll', 'groupAll', 'backAdmin', 'logout', 'toGate', 'openAdmin']);
+const RO_ACTS = new Set(['yearCal', 'quarterCal', 'makeCurrentYear', 'statPreview', 'printSheet', 'printSheetT', 'saveNow', 'asOfToday', 'changelog', 'backCurrentYear', 'shareList', 'adminLogin', 'adminLogout', 'copyTable', 'copyDates', 'exportXlsx', 'backup', 'semAll', 'groupAll', 'backAdmin', 'logout', 'toGate', 'openAdmin']);
 function onClick(e) {
   if (dragJustEnded) return;
   if (e.target.closest('#saveChip') && MODE === 'app' && CUR && !RO) { ACTIONS.saveNow(); return; }
@@ -2863,7 +2917,8 @@ const ACTIONS = {
   exportXlsx() { exportXlsx(); },
   printSheet() { confirmSheetModal(false); },
   statPreview() { statPreview(); },
-  yearCal() { yearCalendarPreview(); },
+  yearCal() { yearCalendarPreview('cal'); },
+  quarterCal() { yearCalendarPreview('q'); },
   calPickCancel() { CAL_PICK = ''; rerenderSoft(); },
   calSelClose() { CAL_SEL = ''; rerenderSoft(); },
   printSheetT() { confirmSheetModal(true); },
