@@ -1,8 +1,9 @@
 /* ===== UI ===== */
 /* ---- 버전 관리: 기능을 바꿀 때마다 APP_VERSION·APP_DATE를 올리고 CHANGELOG 맨 위에 한 줄 추가 ---- */
-const APP_VERSION = '1.22.0';
+const APP_VERSION = '1.22.1';
 const APP_DATE = '2026-12-05';
 const CHANGELOG = [
+  ['1.22.1', '2026-12-17', '분기 달력·연간 달력 인쇄: 높이 때문에 줄어들 때 오른쪽이 비던 문제 수정 — 용지 가로를 꽉 채우도록 폭을 다시 맞춤'],
   ['1.22.0', '2026-12-17', '3단계 ‘방과후학교 분기’에 분기 달력 인쇄 추가: 분기마다 다른 색으로 칠한 1년 달력(분기별 시작~끝·운영일 수, 분기 중 쉬는 날은 빗금), 1쪽(연간)·2쪽(학기별), 인쇄·PDF·JPG 저장'],
   ['1.21.0', '2026-12-13', '새 디자인(결재판): 파란색·회색 화면, 왼쪽 세로 단계 목록(입력 요약 표시), 어느 단계에서든 보이는 계산서(총 수업시수·휴강·보강·수업료)'],
   ['1.20.8', '2026-12-05', '설날·추석처럼 이어지는 공휴일(대체공휴일 포함)을 하루씩 나누지 않고 ‘시작일~종료일’ 한 줄로 입력(공휴일 자동 추가·새 학년도 전환). 이미 하루씩 들어 있던 공휴일도 자동으로 묶음'],
@@ -2303,8 +2304,18 @@ function openPreview(html, opts = {}) {
     let z = Math.min(1, innerW / natural);
     content.style.width = natural + 'px';
     const pvPages = [...content.querySelectorAll('.pv-page')];
-    if (PV.fitPage) { content.style.zoom = 1; const innerH = (pg.h - PV_MARGIN * 2) * pxPerMm - 4; const hh = pvPages.length ? Math.max(...pvPages.map((x) => x.offsetHeight)) : content.scrollHeight; z = Math.min(z, innerH / hh); }
-    PV.zoom = z; PV.natural = natural; content.style.zoom = z;
+    let natW = natural;
+    if (PV.fitPage) {
+      content.style.zoom = 1; const innerH = (pg.h - PV_MARGIN * 2) * pxPerMm - 4;
+      const hOf = () => (pvPages.length ? Math.max(...pvPages.map((x) => x.offsetHeight)) : content.scrollHeight);
+      z = Math.min(z, innerH / hOf());
+      // 높이 때문에 줄어 오른쪽이 비면, 내용 폭을 넓혀 다시 맞춤 (용지 가로를 꽉 채움)
+      for (let i = 0; i < 4 && natW * z < innerW * 0.985; i++) {
+        natW = Math.round(innerW / z); content.style.width = natW + 'px';
+        z = Math.min(innerW / natW, innerH / hOf());
+      }
+    }
+    PV.zoom = z; PV.natural = natW; content.style.zoom = z;
     const pages = PV.fitPage && pvPages.length ? pvPages.length : Math.max(1, Math.ceil((content.scrollHeight * z) / ((pg.h - PV_MARGIN * 2) * pxPerMm)));
     PV.pages = pages;
     $('#pvInfo').textContent = `A4 ${PV.orient === 'portrait' ? '세로' : '가로'} · 약 ${pages}쪽${z < 0.999 ? ` · ${Math.round(z * 100)}%로 줄임` : ''}`;
